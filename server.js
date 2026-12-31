@@ -38,22 +38,30 @@ function joinRoom(socket, room, name, callback) {
   room.players.set(socket.id, {
     id: socket.id,
     name: String(name || "玩家").slice(0, 12),
-    x: Math.random() * 8 - 4,
-    z: Math.random() * 8 - 4,
+    x: Math.random() * 12 - 6,
+    z: Math.random() * 12 - 6,
     angle: 0,
-    score: 0
+    score: 0,
+    hitsTaken: 0,
+    combo: 0,
+    lastHit: 0
   });
 
   socket.join(room.code);
   socket.data.roomCode = room.code;
 
-  callback({ ok: true, code: room.code, id: socket.id });
+  callback({
+    ok: true,
+    code: room.code,
+    id: socket.id
+  });
+
   sendState(room);
 }
 
 io.on("connection", socket => {
 
-  socket.on("createRoom", ({ name }, callback) => {
+  socket.on("createRoom", ({ name } = {}, callback = () => {}) => {
     let code;
 
     do {
@@ -72,8 +80,8 @@ io.on("connection", socket => {
     joinRoom(socket, room, name, callback);
   });
 
-  socket.on("joinRoom", ({ code, name }, callback) => {
-    const room = rooms.get(String(code).toUpperCase());
+  socket.on("joinRoom", ({ code, name } = {}, callback = () => {}) => {
+    const room = rooms.get(String(code || "").toUpperCase());
 
     if (!room) {
       return callback({ ok: false, error: "找不到房間！" });
@@ -95,6 +103,9 @@ io.on("connection", socket => {
 
     for (const p of room.players.values()) {
       p.score = 0;
+      p.hitsTaken = 0;
+      p.combo = 0;
+      p.lastHit = 0;
     }
 
     sendState(room);
@@ -107,80 +118,97 @@ io.on("connection", socket => {
 
   socket.on("move", ({ x, z, angle } = {}) => {
     const room = rooms.get(socket.data.roomCode);
-    const player = room?.players.get(socket.id);
+    const p = room?.players.get(socket.id);
 
-    if (!player || room.phase !== "playing") return;
+    if (!p || !["waiting", "playing"].includes(room.phase)) return;
     if (![x, z, angle].every(Number.isFinite)) return;
 
-    player.x = Math.max(-10, Math.min(10, x));
-    player.z = Math.max(-10, Math.min(10, z));
-    player.angle = angle;
+    p.x = Math.max(-22, Math.min(22, x));
+    p.z = Math.max(-22, Math.min(22, z));
+    p.angle = angle;
 
     socket.to(room.code).emit("playerMoved", {
       id: socket.id,
-      x: player.x,
-      z: player.z,
-      angle: player.angle
+      x: p.x,
+      z: p.z,
+      angle: p.angle
     });
   });
 
   socket.on("hit", ({ angle } = {}) => {
     const room = rooms.get(socket.data.roomCode);
-    const player = room?.players.get(socket.id);
+    const attacker = room?.players.get(socket.id);
 
-    if (!player || room.phase !== "playing") return;
+    if (!attacker || room.phase !== "playing") return;
     if (!Number.isFinite(angle)) return;
 
     const now = Date.now();
 
-    if (player.lastHit && now - player.lastHit < 650) return;
+    if (now - attacker.lastHit < 650) return;
 
-    player.lastHit = now;
-    player.angle = angle;
+    attacker.lastHit = now;
+    attacker.angle = angle;
 
     const fx = Math.sin(angle);
     const fz = -Math.cos(angle);
 
     let target = null;
-    let closest = 2.7;
+    let closest = 2.9;
 
     for (const other of room.players.values()) {
-      if (other.id === player.id) continue;
+      if (other.id === attacker.id) continue;
 
-      const dx = other.x - player.x;
-      const dz = other.z - player.z;
+      const dx = other.x - attacker.x;
+      const dz = other.z - attacker.z;
       const distance = Math.hypot(dx, dz);
 
       if (distance > closest || distance < 0.25) continue;
 
-      // 攻擊者必須面向對手
       const aimDot = (dx * fx + dz * fz) / distance;
-      if (aimDot < 0.72) continue;
 
-      // 對手必須在被拍擊的後方區域
+      if (aimDot < 0.68) continue;
+
       const rearX = -Math.sin(other.angle);
       const rearZ = Math.cos(other.angle);
 
-      const fromX = player.x - other.x;
-      const fromZ = player.z - other.z;
+      const fromX = attacker.x - other.x;
+      const fromZ = attacker.z - other.z;
 
       const rearDot = (fromX * rearX + fromZ * rearZ) / distance;
 
-      if (rearDot < 0.35) continue;
+      if (rearDot < 0.30) continue;
 
       closest = distance;
       target = other;
     }
 
     if (target) {
-      player.score++;
+      attacker.score++;
+      attacker.combo++;
+      target.hitsTaken++;
+      target.combo = 0;
+
+      const dx = target.x - attacker.x;
+      const dz = target.z - attacker.z;
+      const len = Math.hypot(dx, dz) || 1;
+
+      target.x = Math.max(-21, Math.min(21, target.x + dx / len * 0.75));
+      target.z = Math.max(-21, Math.min(21, target.z + dz / len * 0.75));
 
       io.to(room.code).emit("hitEffect", {
-        attacker: player.id,
+        attacker: attacker.id,
         target: target.id
       });
 
       sendState(room);
+
+      io.to(room.code).emit("playerMoved", {
+        id: target.id,
+        x: target.x,
+        z: target.z,
+        angle: target.angle
+      });
+
     } else {
       socket.emit("missEffect");
     }
@@ -206,5 +234,5 @@ io.on("connection", socket => {
 const PORT = process.env.PORT || 3000;
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log("屁股大作戰伺服器啟動！");
+  console.log("屁股大作戰 2.0 伺服器啟動！");
 });
