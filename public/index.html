@@ -3,403 +3,216 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>屁股大作戰</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#111c30;color:white;font-family:Arial,"Noto Sans TC",sans-serif}
-main{max-width:1000px;margin:auto;padding:14px}
-h1{text-align:center;color:#ffca69}
-.panel{background:#22334c;padding:16px;border-radius:15px;margin:12px 0}
-input,button{padding:12px;border:0;border-radius:9px;font-size:16px}
-input{width:100%;min-width:0}
-button{background:#ffbd59;color:#19263b;font-weight:bold;cursor:pointer}
-.row{display:flex;gap:8px;margin:8px 0}
-.row>*{flex:1}
-#game{height:430px;background:#8bd4e5;border-radius:12px;overflow:hidden}
+body{margin:0;background:#17243a;color:white;font-family:Arial,sans-serif}
+#lobby{text-align:center;padding:25px}
+input,button{padding:12px;border:0;border-radius:9px;margin:5px;font-size:16px}
+button{background:#ffbd59;font-weight:bold;cursor:pointer}
+#game{display:none;position:relative;height:75vh;min-height:350px;background:#78c8e8;overflow:hidden}
 canvas{width:100%;height:100%;display:block}
-#arena{display:none}
-#players{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.player{background:#354966;padding:8px;border-radius:8px}
-#status{color:#ffcf70;font-weight:bold}
-#controls{display:none;justify-content:space-between;margin-top:12px}
-#controls button{min-width:55px;min-height:48px}
-#hit{background:#ff725e;color:white;width:95px;border-radius:50%}
-@media(max-width:650px){
- #game{height:55vh;min-height:300px}
- #controls{display:flex}
-}
+#hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;font-size:20px;text-shadow:0 2px 4px black}
+#hand{position:absolute;right:5%;bottom:-20px;font-size:150px;transform-origin:80% 90%;filter:drop-shadow(0 5px 5px #333);pointer-events:none}
+#hand.swing{transform:translate(-100px,-100px) rotate(-40deg) scale(1.2);transition:.12s}
+#cross{position:absolute;left:50%;top:50%;font-size:30px;transform:translate(-50%,-50%);text-shadow:0 2px 5px black}
+#message{position:absolute;top:65%;left:50%;transform:translateX(-50%);font-size:32px;font-weight:bold;color:#ffe36c;text-shadow:0 2px 5px black}
+#controls{display:flex;justify-content:center;gap:15px;padding:12px}
+#hit{background:#ff665c;color:white;font-size:25px}
+#players{padding:10px}
 </style>
 </head>
 <body>
-<main>
-<h1>🎈 屁股大作戰</h1>
+<div id="lobby">
+<h1>🍑 屁股大作戰</h1>
+<input id="name" placeholder="玩家名稱" value="玩家">
+<br>
+<button onclick="createRoom()">建立房間</button>
+<br>
+<input id="roomInput" placeholder="房間代碼">
+<button onclick="joinRoom()">加入房間</button>
+<p id="error"></p>
+</div>
 
-<section class="panel" id="lobby">
-<p>建立房間，或輸入朋友的房間代碼加入！</p>
-<input id="name" maxlength="12" placeholder="輸入暱稱" value="玩家">
-<div class="row">
-<button id="create">建立房間</button>
+<div id="game">
+<canvas id="view"></canvas>
+<div id="hud">
+<span id="roomLabel"></span>
+<span id="score">0 分</span>
+<span id="clock">等待開始</span>
 </div>
-<div class="row">
-<input id="roomInput" maxlength="5" placeholder="房間代碼">
-<button id="join">加入房間</button>
+<div id="cross">＋</div>
+<div id="hand">🖐️</div>
+<div id="message"></div>
 </div>
-<p>最多 8 人，每場 60 秒。靠近對手並攻擊氣球目標得分！</p>
-<p id="error" style="color:#ff9c91"></p>
-</section>
 
-<section class="panel" id="arena">
-<div class="row">
-<div>房間：<b id="roomLabel"></b></div>
-<div id="clock">等待開始</div>
-</div>
-<p id="status">等待玩家加入……</p>
-<div id="game"><canvas id="view"></canvas></div>
-<div class="row">
-<button id="start">開始對戰</button>
-<button id="copy">複製房間代碼</button>
+<div id="controls" style="display:none">
+<button onclick="move(0,1)">前</button>
+<button onclick="move(-1,0)">左</button>
+<button onclick="move(0,-1)">後</button>
+<button onclick="move(1,0)">右</button>
+<button id="hit" onclick="attack()">拍！</button>
 </div>
 <div id="players"></div>
-<div id="controls">
-<div>
-<div class="row">
-<button data-move="0,-1">▲</button>
+<div style="text-align:center">
+<button id="start" style="display:none" onclick="socket.emit('startRound')">開始比賽</button>
 </div>
-<div class="row">
-<button data-move="-1,0">◀</button>
-<button data-move="0,1">▼</button>
-<button data-move="1,0">▶</button>
-</div>
-</div>
-<button id="hit">攻擊！</button>
-</div>
-<p>電腦：WASD 移動、空白鍵攻擊。手機：使用方向鍵。</p>
-<button id="leave">離開房間</button>
-</section>
-</main>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
 const socket=io();
-const $=id=>document.getElementById(id);
+let myId=null,roomCode=null,players=[],phase="waiting";
+let x=0,z=0,yaw=0,pitch=0,lastHit=0;
+let scene,camera,renderer,objects={};
 
-let roomCode=null;
-let myId=null;
-let players=[];
-let phase="waiting";
-let myX=0,myZ=0;
-let scene,camera,renderer;
-let objects={};
-let lastHit=0;
-
-function showError(message){
- $("error").textContent=message;
-}
-
-function enterRoom(result){
- roomCode=result.code;
- myId=result.id;
- $("roomLabel").textContent=roomCode;
- $("lobby").style.display="none";
- $("arena").style.display="block";
- setup3D();
-}
-
-$("create").onclick=()=>{
- showError("");
- socket.emit("createRoom",{
-  name:$("name").value
- },result=>{
-  if(result.ok)enterRoom(result);
-  else showError(result.error);
- });
-};
-
-$("join").onclick=()=>{
- showError("");
- socket.emit("joinRoom",{
-  name:$("name").value,
-  code:$("roomInput").value
- },result=>{
-  if(result.ok)enterRoom(result);
-  else showError(result.error);
- });
-};
-
-$("start").onclick=()=>{
- socket.emit("startRound");
-};
-
-$("copy").onclick=async()=>{
- try{
-  await navigator.clipboard.writeText(roomCode);
-  $("status").textContent="已複製房間代碼！";
- }catch(e){
-  $("status").textContent="房間代碼："+roomCode;
- }
-};
-
-$("leave").onclick=()=>location.reload();
-
-socket.on("state",state=>{
- if(!roomCode)return;
-
- players=state.players;
- phase=state.phase;
-
- const me=players.find(p=>p.id===myId);
- if(me){
-  myX=me.x;
-  myZ=me.z;
- }
-
- renderPlayers();
-
- $("start").disabled=
-  phase==="playing" || players.length<2;
-
- if(phase==="waiting"){
-  $("status").textContent=
-   players.length<2?"等待其他玩家加入……":"可以開始比賽！";
- }
-
- if(phase==="playing"){
-  $("status").textContent="🔥 比賽進行中！";
- }
-
- if(phase==="finished"){
-  const sorted=[...players].sort((a,b)=>b.score-a.score);
-  $("status").textContent=
-   "🏆 獲勝者："+(sorted[0]?.name||"無")+"！";
- }
+function createRoom(){
+socket.emit("createRoom",{name:document.getElementById("name").value},result=>{
+if(!result.ok)return error(result.error);
+enter(result);
 });
+}
+function joinRoom(){
+socket.emit("joinRoom",{name:document.getElementById("name").value,code:document.getElementById("roomInput").value},result=>{
+if(!result.ok)return error(result.error);
+enter(result);
+});
+}
+function error(t){document.getElementById("error").textContent=t}
+function enter(r){
+myId=r.id;roomCode=r.code;
+document.getElementById("lobby").style.display="none";
+document.getElementById("game").style.display="block";
+document.getElementById("controls").style.display="flex";
+document.getElementById("roomLabel").textContent="房間："+roomCode;
+document.getElementById("start").style.display="inline-block";
+setup();
+}
 
+socket.on("state",s=>{
+players=s.players;phase=s.phase;
+let me=players.find(p=>p.id===myId);
+if(me){x=me.x;z=me.z}
+document.getElementById("players").innerHTML=players.map(p=>
+p.name+"："+p.score+"分"
+).join("　｜　");
+document.getElementById("score").textContent=(me?.score||0)+" 分";
+document.getElementById("start").disabled=phase==="playing"||players.length<2;
+});
 socket.on("playerMoved",p=>{
- const player=players.find(x=>x.id===p.id);
- if(player){
-  player.x=p.x;
-  player.z=p.z;
- }
+let q=players.find(v=>v.id===p.id);
+if(q)Object.assign(q,p);
 });
-
-socket.on("hitEffect",data=>{
- if(data.attacker===myId){
-  $("status").textContent="🎯 命中！";
- }
+socket.on("hitEffect",d=>{
+if(d.attacker===myId)message("命中屁股！+1");
 });
+socket.on("missEffect",()=>message("沒拍中！"));
 
-function renderPlayers(){
- $("players").innerHTML=players.map(p=>
-  `<span class="player">${p.id===myId?"⭐ ":""}${escapeText(p.name)}：${p.score} 分</span>`
- ).join("");
+function setup(){
+scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87d8f0);
+scene.fog=new THREE.Fog(0x87d8f0,15,40);
+camera=new THREE.PerspectiveCamera(75,1,.1,100);
+camera.rotation.order="YXZ";
+renderer=new THREE.WebGLRenderer({canvas:document.getElementById("view"),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+scene.add(new THREE.HemisphereLight(0xffffff,0x668866,2));
+let light=new THREE.DirectionalLight(0xffffff,2);
+light.position.set(5,10,5);scene.add(light);
+let floor=new THREE.Mesh(
+new THREE.PlaneGeometry(24,24),
+new THREE.MeshStandardMaterial({color:0x65bd75})
+);
+floor.rotation.x=-Math.PI/2;scene.add(floor);
+let grid=new THREE.GridHelper(24,24);
+scene.add(grid);
+
+function character(){
+let g=new THREE.Group();
+let body=new THREE.Mesh(
+new THREE.CapsuleGeometry(.4,.7,4,8),
+new THREE.MeshStandardMaterial({color:0x5599ff})
+);
+body.position.y=1;g.add(body);
+let head=new THREE.Mesh(
+new THREE.SphereGeometry(.28,16,16),
+new THREE.MeshStandardMaterial({color:0xffd2ad})
+);
+head.position.y=1.7;g.add(head);
+let butt=new THREE.Mesh(
+new THREE.SphereGeometry(.38,16,16),
+new THREE.MeshStandardMaterial({color:0xff85b5})
+);
+butt.scale.set(1,.8,.5);
+butt.position.set(0,.8,.4);g.add(butt);
+return g;
 }
-
-function escapeText(value){
- return String(value).replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",
-  '"':"&quot;","'":"&#39;"
- }[c]));
+function resize(){
+let w=document.getElementById("game").clientWidth;
+let h=document.getElementById("game").clientHeight;
+renderer.setSize(w,h,false);
+camera.aspect=w/h;camera.updateProjectionMatrix();
 }
+window.addEventListener("resize",resize);resize();
 
-function setup3D(){
- if(renderer)return;
-
- const canvas=$("view");
-
- scene=new THREE.Scene();
- scene.background=new THREE.Color(0x8bd4e5);
-
- camera=new THREE.PerspectiveCamera(55,1,0.1,100);
- camera.position.set(0,13,17);
- camera.lookAt(0,0,0);
-
- renderer=new THREE.WebGLRenderer({
-  canvas,
-  antialias:true
- });
- renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-
- scene.add(new THREE.HemisphereLight(0xffffff,0x557755,2));
-
- const sun=new THREE.DirectionalLight(0xffffff,2);
- sun.position.set(5,10,5);
- scene.add(sun);
-
- const ground=new THREE.Mesh(
-  new THREE.PlaneGeometry(24,24),
-  new THREE.MeshStandardMaterial({color:0x62ad78})
- );
- ground.rotation.x=-Math.PI/2;
- scene.add(ground);
-
- const grid=new THREE.GridHelper(24,24,0xffffff,0x559766);
- grid.position.y=.02;
- scene.add(grid);
-
- const wallMaterial=new THREE.MeshStandardMaterial({color:0xf5ce87});
-
- for(let i=0;i<4;i++){
-  const horizontal=i<2;
-  const wall=new THREE.Mesh(
-   new THREE.BoxGeometry(horizontal?24:.3,1,.3),
-   wallMaterial
-  );
-  wall.position.set(
-   horizontal?0:(i===2?-12:12),
-   .5,
-   horizontal?(i===0?-12:12):0
-  );
-  scene.add(wall);
- }
-
- function createCharacter(color){
-  const group=new THREE.Group();
-
-  const body=new THREE.Mesh(
-   new THREE.CapsuleGeometry(.42,.75,4,8),
-   new THREE.MeshStandardMaterial({color})
-  );
-  body.position.y=.9;
-  group.add(body);
-
-  const head=new THREE.Mesh(
-   new THREE.SphereGeometry(.3,16,12),
-   new THREE.MeshStandardMaterial({color:0xffd5b5})
-  );
-  head.position.y=1.65;
-  group.add(head);
-
-  const balloon=new THREE.Mesh(
-   new THREE.SphereGeometry(.48,18,14),
-   new THREE.MeshStandardMaterial({color:0xff9fca})
-  );
-  balloon.scale.set(1.15,.8,1);
-  balloon.position.set(0,.8,-.45);
-  group.add(balloon);
-
-  return group;
- }
-
- function animate(){
-  requestAnimationFrame(animate);
-
-  for(const p of players){
-   if(!objects[p.id]){
-    objects[p.id]=createCharacter(
-     ["#ff7954","#4ea5d9","#9b7ede",
-      "#56b881","#e0a83d","#e56ca8",
-      "#55bfc0","#a4b65b"][players.indexOf(p)%8]
-    );
-    scene.add(objects[p.id]);
-   }
-
-   objects[p.id].position.set(p.x,0,p.z);
-  }
-
-  for(const id of Object.keys(objects)){
-   if(!players.some(p=>p.id===id)){
-    scene.remove(objects[id]);
-    delete objects[id];
-   }
-  }
-
-  renderer.render(scene,camera);
- }
-
- function resize(){
-  const w=canvas.clientWidth;
-  const h=canvas.clientHeight;
-  renderer.setSize(w,h,false);
-  camera.aspect=w/h;
-  camera.updateProjectionMatrix();
- }
-
- new ResizeObserver(resize).observe(canvas);
- resize();
- animate();
+function animate(){
+requestAnimationFrame(animate);
+camera.position.set(x,1.6,z);
+camera.rotation.set(pitch,yaw,0,"YXZ");
+players.forEach((p,i)=>{
+if(p.id===myId)return;
+if(!objects[p.id]){
+objects[p.id]=character();
+scene.add(objects[p.id]);
+}
+objects[p.id].position.set(p.x,0,p.z);
+objects[p.id].rotation.y=p.angle||0;
+});
+renderer.render(scene,camera);
+}
+animate();
 }
 
 function move(dx,dz){
- if(phase!=="playing")return;
-
- myX=Math.max(-10,Math.min(10,myX+dx));
- myZ=Math.max(-10,Math.min(10,myZ+dz));
-
- const me=players.find(p=>p.id===myId);
- if(me){
-  me.x=myX;
-  me.z=myZ;
- }
-
- socket.emit("move",{x:myX,z:myZ});
+if(phase!=="playing")return;
+let speed=.25;
+let fx=Math.sin(yaw),fz=-Math.cos(yaw);
+let rx=Math.cos(yaw),rz=Math.sin(yaw);
+x+= (rx*dx+fx*dz)*speed;
+z+= (rz*dx+fz*dz)*speed;
+x=Math.max(-10,Math.min(10,x));
+z=Math.max(-10,Math.min(10,z));
+socket.emit("move",{x,z,angle:yaw});
 }
-
 function attack(){
- if(phase!=="playing")return;
-
- const now=Date.now();
- if(now-lastHit<550)return;
-
- lastHit=now;
- socket.emit("hit");
+if(phase!=="playing"||Date.now()-lastHit<650)return;
+lastHit=Date.now();
+let hand=document.getElementById("hand");
+hand.classList.add("swing");
+setTimeout(()=>hand.classList.remove("swing"),200);
+socket.emit("hit",{angle:yaw});
 }
-
+function message(t){
+let m=document.getElementById("message");
+m.textContent=t;
+setTimeout(()=>m.textContent="",700);
+}
 document.addEventListener("keydown",e=>{
- if(["w","a","s","d"," "].includes(e.key.toLowerCase())){
-  e.preventDefault();
- }
-
- if(e.repeat)return;
-
- switch(e.key.toLowerCase()){
-  case "w":move(0,-.7);break;
-  case "s":move(0,.7);break;
-  case "a":move(-.7,0);break;
-  case "d":move(.7,0);break;
-  case " ":attack();break;
- }
+if(e.key==="w")move(0,1);
+if(e.key==="s")move(0,-1);
+if(e.key==="a")move(-1,0);
+if(e.key==="d")move(1,0);
+if(e.key===" ")attack();
 });
-
-document.querySelectorAll("[data-move]").forEach(button=>{
- const act=()=>{
-  const [x,z]=button.dataset.move.split(",").map(Number);
-  move(x*.7,z*.7);
- };
-
- button.addEventListener("click",act);
- button.addEventListener("touchstart",e=>{
-  e.preventDefault();
-  act();
- },{passive:false});
+document.getElementById("game").addEventListener("click",()=>{
+document.getElementById("game").requestPointerLock?.();
 });
-
-$("hit").onclick=attack;
-
-setInterval(()=>{
- if(phase!=="playing")return;
-
- const me=players[0];
- if(!me)return;
-
- const stateText=$("clock");
- const endsAt=window.currentEndsAt;
-
- if(endsAt){
-  const seconds=Math.max(0,Math.ceil((endsAt-Date.now())/1000));
-  stateText.textContent="⏱ "+seconds+" 秒";
- }
-},250);
-
-socket.on("state",state=>{
- if(state.phase==="playing"){
-  window.currentEndsAt=state.endsAt;
- }else{
-  window.currentEndsAt=null;
-  $("clock").textContent=
-   state.phase==="finished"?"比賽結束":"等待開始";
- }
+document.addEventListener("mousemove",e=>{
+if(document.pointerLockElement===document.getElementById("game")){
+yaw-=e.movementX*.0025;
+pitch=Math.max(-.6,Math.min(.6,pitch-e.movementY*.002));
+}
 });
 </script>
 </body>
