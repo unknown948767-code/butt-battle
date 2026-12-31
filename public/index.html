@@ -568,7 +568,8 @@ function setup3D(){
 
  camera=new THREE.PerspectiveCamera(75,1,.1,120);
  camera.rotation.order="YXZ";
- camera.position.set(0,1.65,0);\n skyDome=createAnimeSky();
+ camera.position.set(0,1.65,0);
+ skyDome=createAnimeSky();
 
  renderer=new THREE.WebGLRenderer({
   canvas:$("view"),antialias:true
@@ -726,7 +727,8 @@ function animate(){
   sy=(Math.random()-.5)*shakePower;
  }
 
- camera.position.set(myX+sx,1.65+sy,myZ);\n if(skyDome)skyDome.position.copy(camera.position);
+ camera.position.set(myX+sx,1.65+sy,myZ);
+ if(skyDome)skyDome.position.copy(camera.position);
  camera.rotation.set(pitch,yaw,0,"YXZ");
 
  if(hand&&swingStart){
