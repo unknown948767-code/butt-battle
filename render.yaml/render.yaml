@@ -1,0 +1,10 @@
+
+services:
+  - type: web
+    name: butt-battle
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: true
