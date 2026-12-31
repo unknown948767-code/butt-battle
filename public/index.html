@@ -1,0 +1,406 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>屁股大作戰</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111c30;color:white;font-family:Arial,"Noto Sans TC",sans-serif}
+main{max-width:1000px;margin:auto;padding:14px}
+h1{text-align:center;color:#ffca69}
+.panel{background:#22334c;padding:16px;border-radius:15px;margin:12px 0}
+input,button{padding:12px;border:0;border-radius:9px;font-size:16px}
+input{width:100%;min-width:0}
+button{background:#ffbd59;color:#19263b;font-weight:bold;cursor:pointer}
+.row{display:flex;gap:8px;margin:8px 0}
+.row>*{flex:1}
+#game{height:430px;background:#8bd4e5;border-radius:12px;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+#arena{display:none}
+#players{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.player{background:#354966;padding:8px;border-radius:8px}
+#status{color:#ffcf70;font-weight:bold}
+#controls{display:none;justify-content:space-between;margin-top:12px}
+#controls button{min-width:55px;min-height:48px}
+#hit{background:#ff725e;color:white;width:95px;border-radius:50%}
+@media(max-width:650px){
+ #game{height:55vh;min-height:300px}
+ #controls{display:flex}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>🎈 屁股大作戰</h1>
+
+<section class="panel" id="lobby">
+<p>建立房間，或輸入朋友的房間代碼加入！</p>
+<input id="name" maxlength="12" placeholder="輸入暱稱" value="玩家">
+<div class="row">
+<button id="create">建立房間</button>
+</div>
+<div class="row">
+<input id="roomInput" maxlength="5" placeholder="房間代碼">
+<button id="join">加入房間</button>
+</div>
+<p>最多 8 人，每場 60 秒。靠近對手並攻擊氣球目標得分！</p>
+<p id="error" style="color:#ff9c91"></p>
+</section>
+
+<section class="panel" id="arena">
+<div class="row">
+<div>房間：<b id="roomLabel"></b></div>
+<div id="clock">等待開始</div>
+</div>
+<p id="status">等待玩家加入……</p>
+<div id="game"><canvas id="view"></canvas></div>
+<div class="row">
+<button id="start">開始對戰</button>
+<button id="copy">複製房間代碼</button>
+</div>
+<div id="players"></div>
+<div id="controls">
+<div>
+<div class="row">
+<button data-move="0,-1">▲</button>
+</div>
+<div class="row">
+<button data-move="-1,0">◀</button>
+<button data-move="0,1">▼</button>
+<button data-move="1,0">▶</button>
+</div>
+</div>
+<button id="hit">攻擊！</button>
+</div>
+<p>電腦：WASD 移動、空白鍵攻擊。手機：使用方向鍵。</p>
+<button id="leave">離開房間</button>
+</section>
+</main>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const socket=io();
+const $=id=>document.getElementById(id);
+
+let roomCode=null;
+let myId=null;
+let players=[];
+let phase="waiting";
+let myX=0,myZ=0;
+let scene,camera,renderer;
+let objects={};
+let lastHit=0;
+
+function showError(message){
+ $("error").textContent=message;
+}
+
+function enterRoom(result){
+ roomCode=result.code;
+ myId=result.id;
+ $("roomLabel").textContent=roomCode;
+ $("lobby").style.display="none";
+ $("arena").style.display="block";
+ setup3D();
+}
+
+$("create").onclick=()=>{
+ showError("");
+ socket.emit("createRoom",{
+  name:$("name").value
+ },result=>{
+  if(result.ok)enterRoom(result);
+  else showError(result.error);
+ });
+};
+
+$("join").onclick=()=>{
+ showError("");
+ socket.emit("joinRoom",{
+  name:$("name").value,
+  code:$("roomInput").value
+ },result=>{
+  if(result.ok)enterRoom(result);
+  else showError(result.error);
+ });
+};
+
+$("start").onclick=()=>{
+ socket.emit("startRound");
+};
+
+$("copy").onclick=async()=>{
+ try{
+  await navigator.clipboard.writeText(roomCode);
+  $("status").textContent="已複製房間代碼！";
+ }catch(e){
+  $("status").textContent="房間代碼："+roomCode;
+ }
+};
+
+$("leave").onclick=()=>location.reload();
+
+socket.on("state",state=>{
+ if(!roomCode)return;
+
+ players=state.players;
+ phase=state.phase;
+
+ const me=players.find(p=>p.id===myId);
+ if(me){
+  myX=me.x;
+  myZ=me.z;
+ }
+
+ renderPlayers();
+
+ $("start").disabled=
+  phase==="playing" || players.length<2;
+
+ if(phase==="waiting"){
+  $("status").textContent=
+   players.length<2?"等待其他玩家加入……":"可以開始比賽！";
+ }
+
+ if(phase==="playing"){
+  $("status").textContent="🔥 比賽進行中！";
+ }
+
+ if(phase==="finished"){
+  const sorted=[...players].sort((a,b)=>b.score-a.score);
+  $("status").textContent=
+   "🏆 獲勝者："+(sorted[0]?.name||"無")+"！";
+ }
+});
+
+socket.on("playerMoved",p=>{
+ const player=players.find(x=>x.id===p.id);
+ if(player){
+  player.x=p.x;
+  player.z=p.z;
+ }
+});
+
+socket.on("hitEffect",data=>{
+ if(data.attacker===myId){
+  $("status").textContent="🎯 命中！";
+ }
+});
+
+function renderPlayers(){
+ $("players").innerHTML=players.map(p=>
+  `<span class="player">${p.id===myId?"⭐ ":""}${escapeText(p.name)}：${p.score} 分</span>`
+ ).join("");
+}
+
+function escapeText(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function setup3D(){
+ if(renderer)return;
+
+ const canvas=$("view");
+
+ scene=new THREE.Scene();
+ scene.background=new THREE.Color(0x8bd4e5);
+
+ camera=new THREE.PerspectiveCamera(55,1,0.1,100);
+ camera.position.set(0,13,17);
+ camera.lookAt(0,0,0);
+
+ renderer=new THREE.WebGLRenderer({
+  canvas,
+  antialias:true
+ });
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+
+ scene.add(new THREE.HemisphereLight(0xffffff,0x557755,2));
+
+ const sun=new THREE.DirectionalLight(0xffffff,2);
+ sun.position.set(5,10,5);
+ scene.add(sun);
+
+ const ground=new THREE.Mesh(
+  new THREE.PlaneGeometry(24,24),
+  new THREE.MeshStandardMaterial({color:0x62ad78})
+ );
+ ground.rotation.x=-Math.PI/2;
+ scene.add(ground);
+
+ const grid=new THREE.GridHelper(24,24,0xffffff,0x559766);
+ grid.position.y=.02;
+ scene.add(grid);
+
+ const wallMaterial=new THREE.MeshStandardMaterial({color:0xf5ce87});
+
+ for(let i=0;i<4;i++){
+  const horizontal=i<2;
+  const wall=new THREE.Mesh(
+   new THREE.BoxGeometry(horizontal?24:.3,1,.3),
+   wallMaterial
+  );
+  wall.position.set(
+   horizontal?0:(i===2?-12:12),
+   .5,
+   horizontal?(i===0?-12:12):0
+  );
+  scene.add(wall);
+ }
+
+ function createCharacter(color){
+  const group=new THREE.Group();
+
+  const body=new THREE.Mesh(
+   new THREE.CapsuleGeometry(.42,.75,4,8),
+   new THREE.MeshStandardMaterial({color})
+  );
+  body.position.y=.9;
+  group.add(body);
+
+  const head=new THREE.Mesh(
+   new THREE.SphereGeometry(.3,16,12),
+   new THREE.MeshStandardMaterial({color:0xffd5b5})
+  );
+  head.position.y=1.65;
+  group.add(head);
+
+  const balloon=new THREE.Mesh(
+   new THREE.SphereGeometry(.48,18,14),
+   new THREE.MeshStandardMaterial({color:0xff9fca})
+  );
+  balloon.scale.set(1.15,.8,1);
+  balloon.position.set(0,.8,-.45);
+  group.add(balloon);
+
+  return group;
+ }
+
+ function animate(){
+  requestAnimationFrame(animate);
+
+  for(const p of players){
+   if(!objects[p.id]){
+    objects[p.id]=createCharacter(
+     ["#ff7954","#4ea5d9","#9b7ede",
+      "#56b881","#e0a83d","#e56ca8",
+      "#55bfc0","#a4b65b"][players.indexOf(p)%8]
+    );
+    scene.add(objects[p.id]);
+   }
+
+   objects[p.id].position.set(p.x,0,p.z);
+  }
+
+  for(const id of Object.keys(objects)){
+   if(!players.some(p=>p.id===id)){
+    scene.remove(objects[id]);
+    delete objects[id];
+   }
+  }
+
+  renderer.render(scene,camera);
+ }
+
+ function resize(){
+  const w=canvas.clientWidth;
+  const h=canvas.clientHeight;
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h;
+  camera.updateProjectionMatrix();
+ }
+
+ new ResizeObserver(resize).observe(canvas);
+ resize();
+ animate();
+}
+
+function move(dx,dz){
+ if(phase!=="playing")return;
+
+ myX=Math.max(-10,Math.min(10,myX+dx));
+ myZ=Math.max(-10,Math.min(10,myZ+dz));
+
+ const me=players.find(p=>p.id===myId);
+ if(me){
+  me.x=myX;
+  me.z=myZ;
+ }
+
+ socket.emit("move",{x:myX,z:myZ});
+}
+
+function attack(){
+ if(phase!=="playing")return;
+
+ const now=Date.now();
+ if(now-lastHit<550)return;
+
+ lastHit=now;
+ socket.emit("hit");
+}
+
+document.addEventListener("keydown",e=>{
+ if(["w","a","s","d"," "].includes(e.key.toLowerCase())){
+  e.preventDefault();
+ }
+
+ if(e.repeat)return;
+
+ switch(e.key.toLowerCase()){
+  case "w":move(0,-.7);break;
+  case "s":move(0,.7);break;
+  case "a":move(-.7,0);break;
+  case "d":move(.7,0);break;
+  case " ":attack();break;
+ }
+});
+
+document.querySelectorAll("[data-move]").forEach(button=>{
+ const act=()=>{
+  const [x,z]=button.dataset.move.split(",").map(Number);
+  move(x*.7,z*.7);
+ };
+
+ button.addEventListener("click",act);
+ button.addEventListener("touchstart",e=>{
+  e.preventDefault();
+  act();
+ },{passive:false});
+});
+
+$("hit").onclick=attack;
+
+setInterval(()=>{
+ if(phase!=="playing")return;
+
+ const me=players[0];
+ if(!me)return;
+
+ const stateText=$("clock");
+ const endsAt=window.currentEndsAt;
+
+ if(endsAt){
+  const seconds=Math.max(0,Math.ceil((endsAt-Date.now())/1000));
+  stateText.textContent="⏱ "+seconds+" 秒";
+ }
+},250);
+
+socket.on("state",state=>{
+ if(state.phase==="playing"){
+  window.currentEndsAt=state.endsAt;
+ }else{
+  window.currentEndsAt=null;
+  $("clock").textContent=
+   state.phase==="finished"?"比賽結束":"等待開始";
+ }
+});
+</script>
+</body>
+</html>
