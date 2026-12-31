@@ -14,8 +14,7 @@ const MAX_PLAYERS = 8;
 const ROUND_TIME = 60000;
 
 function makeCode() {
-  return Math.random().toString(36)
-    .substring(2, 7).toUpperCase();
+  return Math.random().toString(36).substring(2, 7).toUpperCase();
 }
 
 function sendState(room) {
@@ -41,6 +40,7 @@ function joinRoom(socket, room, name, callback) {
     name: String(name || "玩家").slice(0, 12),
     x: Math.random() * 8 - 4,
     z: Math.random() * 8 - 4,
+    angle: 0,
     score: 0
   });
 
@@ -55,6 +55,7 @@ io.on("connection", socket => {
 
   socket.on("createRoom", ({ name }, callback) => {
     let code;
+
     do {
       code = makeCode();
     } while (rooms.has(code));
@@ -87,6 +88,8 @@ io.on("connection", socket => {
     if (!room || room.phase === "playing") return;
     if (room.players.size < 2) return;
 
+    clearTimeout(room.timer);
+
     room.phase = "playing";
     room.endsAt = Date.now() + ROUND_TIME;
 
@@ -102,57 +105,84 @@ io.on("connection", socket => {
     }, ROUND_TIME);
   });
 
-  socket.on("move", ({ x, z }) => {
+  socket.on("move", ({ x, z, angle } = {}) => {
     const room = rooms.get(socket.data.roomCode);
     const player = room?.players.get(socket.id);
 
     if (!player || room.phase !== "playing") return;
-    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    if (![x, z, angle].every(Number.isFinite)) return;
 
     player.x = Math.max(-10, Math.min(10, x));
     player.z = Math.max(-10, Math.min(10, z));
+    player.angle = angle;
 
     socket.to(room.code).emit("playerMoved", {
       id: socket.id,
       x: player.x,
-      z: player.z
+      z: player.z,
+      angle: player.angle
     });
   });
 
-  socket.on("hit", () => {
+  socket.on("hit", ({ angle } = {}) => {
     const room = rooms.get(socket.data.roomCode);
     const player = room?.players.get(socket.id);
 
     if (!player || room.phase !== "playing") return;
+    if (!Number.isFinite(angle)) return;
 
     const now = Date.now();
-    if (player.lastHit && now - player.lastHit < 550) return;
+
+    if (player.lastHit && now - player.lastHit < 650) return;
+
     player.lastHit = now;
+    player.angle = angle;
+
+    const fx = Math.sin(angle);
+    const fz = -Math.cos(angle);
 
     let target = null;
-    let closest = 2.2;
+    let closest = 2.7;
 
     for (const other of room.players.values()) {
       if (other.id === player.id) continue;
 
-      const distance = Math.hypot(
-        player.x - other.x,
-        player.z - other.z
-      );
+      const dx = other.x - player.x;
+      const dz = other.z - player.z;
+      const distance = Math.hypot(dx, dz);
 
-      if (distance < closest) {
-        closest = distance;
-        target = other;
-      }
+      if (distance > closest || distance < 0.25) continue;
+
+      // 攻擊者必須面向對手
+      const aimDot = (dx * fx + dz * fz) / distance;
+      if (aimDot < 0.72) continue;
+
+      // 對手必須在被拍擊的後方區域
+      const rearX = -Math.sin(other.angle);
+      const rearZ = Math.cos(other.angle);
+
+      const fromX = player.x - other.x;
+      const fromZ = player.z - other.z;
+
+      const rearDot = (fromX * rearX + fromZ * rearZ) / distance;
+
+      if (rearDot < 0.35) continue;
+
+      closest = distance;
+      target = other;
     }
 
     if (target) {
       player.score++;
+
       io.to(room.code).emit("hitEffect", {
         attacker: player.id,
         target: target.id
       });
+
       sendState(room);
+    } else {
+      socket.emit("missEffect");
     }
   });
 
