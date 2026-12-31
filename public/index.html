@@ -4,39 +4,45 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>屁股大作戰</title>
+<title>屁股大作戰 2.0</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#111c30;color:white;font-family:Arial,"Noto Sans TC",sans-serif}
-main{max-width:1000px;margin:auto;padding:14px}
+body{margin:0;background:#101d30;color:white;font-family:Arial,"Noto Sans TC",sans-serif}
+main{max-width:1100px;margin:auto;padding:12px}
 h1{text-align:center;color:#ffca69}
-.panel{background:#22334c;padding:16px;border-radius:15px;margin:12px 0}
-input,button{padding:12px;border:0;border-radius:9px;font-size:16px}
+.panel{background:#223650;padding:14px;border-radius:14px;margin:10px 0}
+input,button{padding:11px;border:0;border-radius:9px;font-size:15px}
 input{width:100%;min-width:0}
-button{background:#ffbd59;color:#19263b;font-weight:bold;cursor:pointer}
+button{background:#ffc15e;color:#19263b;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.45}
 .row{display:flex;gap:8px;margin:8px 0}
 .row>*{flex:1}
-#game{height:520px;background:#8bd4e5;border-radius:12px;overflow:hidden;position:relative}
+#game{height:570px;background:#8bd4e5;border-radius:12px;overflow:hidden;position:relative}
 canvas{width:100%;height:100%;display:block;touch-action:none}
 #arena{display:none}
-#players{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.player{background:#354966;padding:8px;border-radius:8px}
+#players{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.player{background:#354966;padding:8px;border-radius:8px;font-size:13px}
 #status{color:#ffcf70;font-weight:bold}
-#controls{display:flex;justify-content:space-between;margin-top:12px;gap:12px}
+#controls{display:flex;justify-content:space-between;margin-top:10px;gap:12px}
 #controls button{min-width:55px;min-height:48px;touch-action:none}
-#hit{background:#ff725e;color:white;width:110px;border-radius:50%;height:90px}
-#hint{position:absolute;left:12px;top:10px;background:#15243dcc;padding:7px 10px;border-radius:8px;font-size:13px;pointer-events:none}
+#hit{background:#ff725e;color:white;width:110px;border-radius:50%;height:90px;flex:0 0 110px}
+#hint{position:absolute;left:10px;top:10px;background:#15243dcc;padding:7px 10px;border-radius:8px;font-size:13px;pointer-events:none}
 #credit{position:absolute;right:8px;bottom:7px;background:#15243dcc;padding:5px 8px;border-radius:6px;font-size:10px;pointer-events:none}
+#crosshair{position:absolute;left:50%;top:50%;width:9px;height:9px;border:2px solid white;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+#toast{position:absolute;left:50%;top:20%;transform:translateX(-50%);font-size:24px;font-weight:900;color:#ffe17a;text-shadow:0 2px 5px #000;pointer-events:none;opacity:0}
+#stats{display:flex;gap:8px;flex-wrap:wrap}
+.stat{background:#172940;padding:8px 12px;border-radius:8px}
+.small{font-size:13px;color:#c8d7e8}
 @media(max-width:650px){
- main{padding:8px}
- #game{height:55vh;min-height:330px}
+ main{padding:7px}
+ #game{height:55vh;min-height:340px}
+ .panel{padding:10px}
 }
 </style>
 </head>
 <body>
 <main>
-<h1>🎈 屁股大作戰</h1>
+<h1>🎈 屁股大作戰 2.0</h1>
 
 <section class="panel" id="lobby">
 <p>建立房間，或輸入朋友的房間代碼加入！</p>
@@ -56,16 +62,28 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 <div id="clock">等待開始</div>
 </div>
 <p id="status">等待玩家加入……</p>
+
+<div id="stats">
+<span class="stat">🎯 擊中：<b id="myHits">0</b></span>
+<span class="stat">💥 被擊中：<b id="myTaken">0</b></span>
+<span class="stat">🔥 連擊：<b id="myCombo">0</b></span>
+</div>
+
 <div id="game">
 <canvas id="view"></canvas>
 <div id="hint">WASD 移動・滑鼠轉向・左鍵揮手</div>
-<div id="credit">照片：總統府 / CC BY 2.0</div>
+<div id="crosshair"></div>
+<div id="toast"></div>
+<div id="credit">圖片：images.jfif</div>
 </div>
+
 <div class="row">
 <button id="start">開始對戰</button>
 <button id="copy">複製房間代碼</button>
 </div>
+
 <div id="players"></div>
+
 <div id="controls">
 <div>
 <div class="row"><button data-key="w">▲</button></div>
@@ -77,7 +95,8 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 </div>
 <button id="hit">拍！</button>
 </div>
-<p>電腦：WASD 移動、滑鼠轉向、滑鼠左鍵揮手。手機：使用方向鍵和拍擊按鈕。</p>
+
+<p class="small">電腦：WASD 移動、滑鼠轉向、左鍵揮手。手機：方向鍵和拍擊按鈕。</p>
 <button id="leave">離開房間</button>
 </section>
 </main>
@@ -92,17 +111,51 @@ let roomCode=null,myId=null,players=[],phase="waiting";
 let myX=0,myZ=0,yaw=0,pitch=0;
 let scene,camera,renderer,hand;
 let objects={};
-let lastHit=0,lastMoveSent=0;
-let swingStart=0;
+let lastHit=0,lastMoveSent=0,swingStart=0;
+let shakeUntil=0,shakePower=0;
+let myHits=0,myTaken=0,myCombo=0;
+let toastUntil=0,audioCtx=null;
+
 const keys={w:false,a:false,s:false,d:false};
 const clock=new THREE.Clock();
-window.currentEndsAt=null;
 
-function showError(message){$("error").textContent=message}
+const obstacles=[
+[-5,-3,2.2,2.2],
+[5,-3,2.2,2.2],
+[-5,4,2.5,1.8],
+[5,4,2.5,1.8],
+[0,0,2,2],
+[-8,1,1.5,3],
+[8,-1,1.5,3]
+];
 
-function enterRoom(result){
- roomCode=result.code;
- myId=result.id;
+function showError(t){$("error").textContent=t}
+
+function sound(freq=220,duration=.12,type="sine",vol=.08){
+ try{
+  audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
+  const o=audioCtx.createOscillator();
+  const g=audioCtx.createGain();
+  o.type=type;
+  o.frequency.value=freq;
+  g.gain.value=vol;
+  o.connect(g);
+  g.connect(audioCtx.destination);
+  o.start();
+  g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);
+  o.stop(audioCtx.currentTime+duration);
+ }catch(e){}
+}
+
+function notify(t){
+ $("toast").textContent=t;
+ $("toast").style.opacity=1;
+ toastUntil=performance.now()+850;
+}
+
+function enterRoom(r){
+ roomCode=r.code;
+ myId=r.id;
  $("roomLabel").textContent=roomCode;
  $("lobby").style.display="none";
  $("arena").style.display="block";
@@ -111,17 +164,17 @@ function enterRoom(result){
 
 $("create").onclick=()=>{
  showError("");
- socket.emit("createRoom",{name:$("name").value},result=>{
-  if(result.ok)enterRoom(result);
-  else showError(result.error);
+ socket.emit("createRoom",{name:$("name").value},r=>{
+  if(r.ok)enterRoom(r);
+  else showError(r.error);
  });
 };
 
 $("join").onclick=()=>{
  showError("");
- socket.emit("joinRoom",{name:$("name").value,code:$("roomInput").value},result=>{
-  if(result.ok)enterRoom(result);
-  else showError(result.error);
+ socket.emit("joinRoom",{name:$("name").value,code:$("roomInput").value},r=>{
+  if(r.ok)enterRoom(r);
+  else showError(r.error);
  });
 };
 
@@ -131,254 +184,340 @@ $("copy").onclick=async()=>{
  try{
   await navigator.clipboard.writeText(roomCode);
   $("status").textContent="已複製房間代碼！";
- }catch(e){$("status").textContent="房間代碼："+roomCode}
+ }catch(e){
+  $("status").textContent="房間代碼："+roomCode;
+ }
 };
 
 $("leave").onclick=()=>location.reload();
 
-socket.on("state",state=>{
+socket.on("state",s=>{
  if(!roomCode)return;
- players=state.players||[];
- phase=state.phase||"waiting";
+
+ players=s.players||[];
+ phase=s.phase||"waiting";
 
  const me=players.find(p=>p.id===myId);
- if(me){myX=me.x;myZ=me.z}
+
+ if(me){
+  myX=me.x;
+  myZ=me.z;
+  myHits=me.score||0;
+  myTaken=me.hitsTaken||0;
+  myCombo=me.combo||0;
+
+  $("myHits").textContent=myHits;
+  $("myTaken").textContent=myTaken;
+  $("myCombo").textContent=myCombo;
+ }
+
  renderPlayers();
 
  $("start").disabled=phase==="playing"||players.length<2;
 
  if(phase==="waiting"){
   $("status").textContent=players.length<2?
-   "等待其他玩家加入……可以自由移動！":"可以開始比賽！";
+   "等待其他玩家加入……可以自由移動！":
+   "可以開始比賽！";
   $("clock").textContent="等待開始";
  }
+
  if(phase==="playing"){
   $("status").textContent="🔥 比賽進行中！";
-  window.currentEndsAt=state.endsAt||null;
+  window.currentEndsAt=s.endsAt||null;
  }
+
  if(phase==="finished"){
   window.currentEndsAt=null;
-  const sorted=[...players].sort((a,b)=>b.score-a.score);
+  const sorted=[...players].sort((a,b)=>(b.score||0)-(a.score||0));
   $("status").textContent="🏆 獲勝者："+(sorted[0]?.name||"無")+"！";
   $("clock").textContent="比賽結束";
+  notify("比賽結束！");
+  sound(660,.25);
  }
 });
 
 socket.on("playerMoved",p=>{
- const player=players.find(x=>x.id===p.id);
- if(player){
-  player.x=p.x;player.z=p.z;
-  if(p.angle!==undefined)player.angle=p.angle;
+ const q=players.find(x=>x.id===p.id);
+ if(q){
+  q.x=p.x;
+  q.z=p.z;
+  q.angle=p.angle;
  }
 });
 
-socket.on("hitEffect",data=>{
- if(data.attacker===myId)$("status").textContent="🎯 拍中了！得分！";
+socket.on("hitEffect",d=>{
+ if(d.attacker===myId){
+  $("status").textContent="🎯 拍中了！得分！";
+  notify("漂亮！+1");
+  sound(520,.12,"triangle");
+  sound(780,.16,"triangle");
+ }
+
+ if(d.target===myId){
+  $("status").textContent="💥 你被拍中了！";
+  shakeUntil=performance.now()+260;
+  shakePower=.12;
+  notify("被拍到了！");
+  sound(110,.2,"sawtooth");
+ }
 });
-socket.on("missEffect",data=>{
- if(data.attacker===myId)$("status").textContent="拍空了，再試一次！";
+
+socket.on("missEffect",()=>{
+ if(phase==="playing"){
+  $("status").textContent="拍空了，再試一次！";
+  sound(160,.1);
+ }
 });
 
 function renderPlayers(){
- $("players").innerHTML=players.map(p=>
-  `<span class="player">${p.id===myId?"⭐ ":""}${escapeText(p.name)}：${p.score} 分</span>`
+ const sorted=[...players].sort((a,b)=>(b.score||0)-(a.score||0));
+ $("players").innerHTML=sorted.map((p,i)=>
+  `<span class="player">${i===0&&p.score>0?"🏆 ":""}${p.id===myId?"⭐ ":""}${escapeText(p.name)}：${p.score||0} 分｜被拍 ${p.hitsTaken||0}</span>`
  ).join("");
 }
-function escapeText(value){
- return String(value).replace(/[&<>"']/g,c=>({
+
+function escapeText(v){
+ return String(v).replace(/[&<>"']/g,c=>({
   "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
  }[c]));
 }
 
-// 建立立體大手
-function makeHand(){
- const arm=new THREE.Group();
- const skin=new THREE.MeshStandardMaterial({color:0xffbd91,roughness:.7});
- const shadow=new THREE.MeshStandardMaterial({color:0xd98e6c,roughness:.8});
+function mat(color,rough=.8){
+ return new THREE.MeshStandardMaterial({color,roughness:rough});
+}
 
- const forearm=new THREE.Mesh(
+function box(x,y,z,sx,sy,sz,color){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));
+ m.position.set(x,y,z);
+ m.castShadow=true;
+ m.receiveShadow=true;
+ scene.add(m);
+ return m;
+}
+
+function makeHand(){
+ const g=new THREE.Group();
+ const skin=mat(0xffbd91);
+
+ const arm=new THREE.Mesh(
   new THREE.CapsuleGeometry(.105,.48,6,12),skin
  );
- forearm.rotation.x=-Math.PI/2;
- forearm.position.set(0,-.30,.20);
- arm.add(forearm);
+ arm.rotation.x=-Math.PI/2;
+ arm.position.set(0,-.3,.2);
+ g.add(arm);
 
  const palm=new THREE.Mesh(
   new THREE.BoxGeometry(.34,.38,.105),skin
  );
  palm.position.set(0,.02,-.12);
- arm.add(palm);
+ g.add(palm);
 
- const fingerLengths=[.25,.32,.35,.31,.23];
- const fingerXs=[-.125,-.065,0,.065,.125];
-
- fingerLengths.forEach((len,i)=>{
-  const finger=new THREE.Mesh(
+ [.25,.32,.35,.31,.23].forEach((len,i)=>{
+  const f=new THREE.Mesh(
    new THREE.CapsuleGeometry(.035,len,5,10),skin
   );
-  finger.position.set(fingerXs[i],.22+len*.40,-.13);
-  finger.rotation.z=(i-2)*-.055;
-  arm.add(finger);
+  f.position.set((i-2)*.065,.22+len*.4,-.13);
+  f.rotation.z=(i-2)*-.055;
+  g.add(f);
  });
 
- const thumb=new THREE.Mesh(
-  new THREE.CapsuleGeometry(.045,.20,5,10),skin
+ const th=new THREE.Mesh(
+  new THREE.CapsuleGeometry(.045,.2,5,10),skin
  );
- thumb.position.set(-.22,-.015,-.12);
- thumb.rotation.z=-.85;
- arm.add(thumb);
+ th.position.set(-.22,-.015,-.12);
+ th.rotation.z=-.85;
+ g.add(th);
 
- const palmMark=new THREE.Mesh(
-  new THREE.SphereGeometry(.075,12,10),shadow
- );
- palmMark.scale.set(1,.55,.18);
- palmMark.position.set(.02,-.02,-.065);
- arm.add(palmMark);
-
- arm.position.set(.48,-.43,-.85);
- arm.rotation.x=-.18;
- arm.rotation.y=-.12;
- arm.scale.set(1.35,1.35,1.35);
- camera.add(arm);
- return arm;
+ g.position.set(.48,-.43,-.85);
+ g.rotation.x=-.18;
+ g.rotation.y=-.12;
+ g.scale.setScalar(1.35);
+ camera.add(g);
+ return g;
 }
 
 function createCharacter(color){
- const group=new THREE.Group();
+ const g=new THREE.Group();
 
  const body=new THREE.Mesh(
-  new THREE.CapsuleGeometry(.42,.75,4,10),
-  new THREE.MeshStandardMaterial({color})
+  new THREE.CapsuleGeometry(.42,.75,4,10),mat(color)
  );
  body.position.y=.9;
- group.add(body);
+ g.add(body);
 
  const head=new THREE.Mesh(
-  new THREE.SphereGeometry(.3,16,12),
-  new THREE.MeshStandardMaterial({color:0xffd5b5})
+  new THREE.SphereGeometry(.3,16,12),mat(0xffd5b5)
  );
  head.position.y=1.65;
- group.add(head);
+ g.add(head);
 
  const target=new THREE.Mesh(
-  new THREE.SphereGeometry(.48,18,14),
-  new THREE.MeshStandardMaterial({color:0xff9fca})
+  new THREE.SphereGeometry(.48,18,14),mat(0xff9fca)
  );
  target.scale.set(1.15,.8,1);
  target.position.set(0,.8,-.45);
- group.add(target);
- return group;
+ g.add(target);
+
+ return g;
 }
 
-// 在地圖前方建立習近平照片看板
-function addXiBillboard(){
- const loader=new THREE.TextureLoader();
- loader.crossOrigin="anonymous";
+function addBillboard(){
+ new THREE.TextureLoader().load("/images.jfif",tex=>{
+  tex.colorSpace=THREE.SRGBColorSpace;
 
-const photoURL="/images.jfif";
-
- loader.load(photoURL,texture=>{
-  texture.colorSpace=THREE.SRGBColorSpace;
-
-  const board=new THREE.Group();
+  const b=new THREE.Group();
 
   const frame=new THREE.Mesh(
    new THREE.BoxGeometry(5.5,7.2,.25),
-   new THREE.MeshStandardMaterial({color:0xd6b15d,metalness:.45,roughness:.4})
+   mat(0xd6b15d)
   );
-  board.add(frame);
+  b.add(frame);
 
-  const picture=new THREE.Mesh(
+  const pic=new THREE.Mesh(
    new THREE.PlaneGeometry(5.1,6.8),
-   new THREE.MeshBasicMaterial({map:texture})
+   new THREE.MeshBasicMaterial({map:tex})
   );
-  picture.position.z=.14;
-  board.add(picture);
+  pic.position.z=.14;
+  b.add(pic);
 
-  board.position.set(0,4.1,-11.65);
-  scene.add(board);
- },undefined,error=>{
-  console.warn("照片載入失敗：",error);
-  const fallback=new THREE.Mesh(
-   new THREE.BoxGeometry(5.5,7.2,.3),
-   new THREE.MeshStandardMaterial({color:0x9c2020})
+  b.position.set(0,4.1,-28);
+  scene.add(b);
+ },undefined,e=>console.warn("圖片載入失敗",e));
+}
+
+function addArena(){
+ const grass=new THREE.Mesh(
+  new THREE.PlaneGeometry(60,60),mat(0x5eaa70)
+ );
+ grass.rotation.x=-Math.PI/2;
+ grass.receiveShadow=true;
+ scene.add(grass);
+
+ const inner=new THREE.Mesh(
+  new THREE.PlaneGeometry(48,48),mat(0x70bd7c)
+ );
+ inner.rotation.x=-Math.PI/2;
+ inner.position.y=.015;
+ scene.add(inner);
+
+ const lineMat=new THREE.LineBasicMaterial({color:0xeaf5d4});
+ const pts=[
+  new THREE.Vector3(-22,.04,-22),
+  new THREE.Vector3(22,.04,-22),
+  new THREE.Vector3(22,.04,22),
+  new THREE.Vector3(-22,.04,22),
+  new THREE.Vector3(-22,.04,-22)
+ ];
+ scene.add(new THREE.Line(
+  new THREE.BufferGeometry().setFromPoints(pts),lineMat
+ ));
+
+ for(let side=0;side<4;side++){
+  const horizontal=side<2;
+  const z=side===0?-24:side===1?24:0;
+  const x=side===2?-24:side===3?24:0;
+
+  box(x,1.2,z,horizontal?52:1,2.4,horizontal?1:52,0xe6c58b);
+
+  for(let row=0;row<3;row++){
+   box(x,2.7+row*.75,z,
+    horizontal?52:1,.35,horizontal?1:52,
+    [0x477ca1,0xe5a64d,0xd76b61][row]);
+  }
+ }
+
+ for(const [x,z,w,d] of obstacles){
+  box(x,.75,z,w,1.5,d,0xb47b4c);
+  box(x,1.55,z,w+.15,.15,d+.15,0xd5a36a);
+ }
+
+ for(const x of [-18,-9,0,9,18]){
+  box(x,3,-20,.35,6,.35,0xd9dce2);
+  box(x,3,20,.35,6,.35,0xd9dce2);
+ }
+
+ for(const [x,z] of [
+  [-20,-18],[20,-18],[-20,18],[20,18],[-15,0],[15,0]
+ ]){
+  const trunk=new THREE.Mesh(
+   new THREE.CylinderGeometry(.22,.3,2,8),mat(0x765034)
   );
-  fallback.position.set(0,4.1,-11.65);
-  scene.add(fallback);
- });
+  trunk.position.set(x,1,z);
+  scene.add(trunk);
+
+  const crown=new THREE.Mesh(
+   new THREE.ConeGeometry(1.4,3,8),mat(0x28784c)
+  );
+  crown.position.set(x,3,z);
+  scene.add(crown);
+ }
+
+ for(const [x,z] of [
+  [-18,-18],[18,-18],[-18,18],[18,18]
+ ]){
+  box(x,5,z,.22,10,.22,0x555e69);
+
+  const lamp=new THREE.PointLight(0xffe4a6,35,15);
+  lamp.position.set(x,9,z);
+  scene.add(lamp);
+
+  const bulb=new THREE.Mesh(
+   new THREE.SphereGeometry(.28,10,8),
+   new THREE.MeshBasicMaterial({color:0xfff0b0})
+  );
+  bulb.position.set(x,9,z);
+  scene.add(bulb);
+ }
+
+ addBillboard();
 }
 
 function setup3D(){
  if(renderer)return;
 
- const canvas=$("view");
  scene=new THREE.Scene();
- scene.background=new THREE.Color(0x8bd4e5);
- scene.fog=new THREE.Fog(0x8bd4e5,18,38);
+ scene.background=new THREE.Color(0x83cce8);
+ scene.fog=new THREE.Fog(0x83cce8,38,85);
 
- camera=new THREE.PerspectiveCamera(75,1,.1,100);
+ camera=new THREE.PerspectiveCamera(75,1,.1,120);
  camera.rotation.order="YXZ";
  camera.position.set(0,1.65,0);
 
- renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+ renderer=new THREE.WebGLRenderer({
+  canvas:$("view"),antialias:true
+ });
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
  renderer.shadowMap.enabled=true;
  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ renderer.outputColorSpace=THREE.SRGBColorSpace;
 
- scene.add(new THREE.HemisphereLight(0xffffff,0x557755,2));
+ scene.add(new THREE.HemisphereLight(0xffffff,0x557755,2.1));
 
- const sun=new THREE.DirectionalLight(0xffffff,2.2);
- sun.position.set(5,12,5);
+ const sun=new THREE.DirectionalLight(0xfff1d4,2.4);
+ sun.position.set(-12,24,10);
  sun.castShadow=true;
+ sun.shadow.mapSize.set(1024,1024);
  scene.add(sun);
 
- const ground=new THREE.Mesh(
-  new THREE.PlaneGeometry(24,24),
-  new THREE.MeshStandardMaterial({color:0x62ad78})
- );
- ground.rotation.x=-Math.PI/2;
- ground.receiveShadow=true;
- scene.add(ground);
-
- const grid=new THREE.GridHelper(24,24,0xffffff,0x559766);
- grid.position.y=.02;
- scene.add(grid);
-
- const wallMaterial=new THREE.MeshStandardMaterial({color:0xf5ce87});
-
- for(let i=0;i<4;i++){
-  const horizontal=i<2;
-  const wall=new THREE.Mesh(
-   new THREE.BoxGeometry(horizontal?24:.3,1,.3),
-   wallMaterial
-  );
-  wall.position.set(
-   horizontal?0:(i===2?-12:12),
-   .5,
-   horizontal?(i===0?-12:12):0
-  );
-  scene.add(wall);
- }
-
- addXiBillboard();
+ addArena();
  hand=makeHand();
 
  resize();
- new ResizeObserver(resize).observe(canvas);
+ new ResizeObserver(resize).observe($("view"));
  animate();
 }
 
 function resize(){
  if(!renderer)return;
- const canvas=$("view");
- const w=Math.max(1,canvas.clientWidth);
- const h=Math.max(1,canvas.clientHeight);
+ const c=$("view");
+ const w=Math.max(1,c.clientWidth);
+ const h=Math.max(1,c.clientHeight);
  renderer.setSize(w,h,false);
  camera.aspect=w/h;
  camera.updateProjectionMatrix();
 }
 
-// 左鍵揮手；等待階段也能揮動手臂
 function attack(){
  const now=Date.now();
  if(now-lastHit<650)return;
@@ -391,7 +530,6 @@ function attack(){
  }
 }
 
-// 滑鼠左鍵
 $("view").addEventListener("mousedown",e=>{
  if(e.button===0){
   e.preventDefault();
@@ -399,10 +537,9 @@ $("view").addEventListener("mousedown",e=>{
  }
 });
 
-// 點擊畫面後鎖定滑鼠以轉動視角
 $("view").addEventListener("click",()=>{
- if(document.pointerLockElement!==$("view") &&
- !/Android|iPhone|iPad/i.test(navigator.userAgent)){
+ if(!/Android|iPhone|iPad/i.test(navigator.userAgent)&&
+ document.pointerLockElement!==$("view")){
   $("view").requestPointerLock?.();
  }
 });
@@ -417,11 +554,14 @@ document.addEventListener("mousemove",e=>{
  }
 });
 
-function setKey(key,value){keys[key]=value}
+function setKey(k,v){keys[k]=v}
 
 document.addEventListener("keydown",e=>{
  const k=e.key.toLowerCase();
- if(k in keys){e.preventDefault();setKey(k,true)}
+ if(k in keys){
+  e.preventDefault();
+  setKey(k,true);
+ }
 });
 
 document.addEventListener("keyup",e=>{
@@ -433,46 +573,54 @@ window.addEventListener("blur",()=>{
  Object.keys(keys).forEach(k=>keys[k]=false);
 });
 
-document.querySelectorAll("[data-key]").forEach(button=>{
- const k=button.dataset.key;
- button.addEventListener("pointerdown",e=>{
+document.querySelectorAll("[data-key]").forEach(b=>{
+ const k=b.dataset.key;
+
+ b.addEventListener("pointerdown",e=>{
   e.preventDefault();
   setKey(k,true);
-  button.setPointerCapture?.(e.pointerId);
+  b.setPointerCapture?.(e.pointerId);
  });
- ["pointerup","pointercancel","lostpointercapture"].forEach(evt=>
-  button.addEventListener(evt,()=>setKey(k,false))
+
+ ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>
+  b.addEventListener(ev,()=>setKey(k,false))
  );
 });
 
-// 手機拍擊按鈕
 $("hit").addEventListener("pointerdown",e=>{
  e.preventDefault();
  attack();
 });
 
+function blocked(x,z){
+ for(const [ox,oz,w,d] of obstacles){
+  if(Math.abs(x-ox)<w/2+.55&&Math.abs(z-oz)<d/2+.55)return true;
+ }
+ return false;
+}
+
 function movePlayer(dt){
- let forward=(keys.w?1:0)-(keys.s?1:0);
- let side=(keys.d?1:0)-(keys.a?1:0);
+ let f=(keys.w?1:0)-(keys.s?1:0);
+ let s=(keys.d?1:0)-(keys.a?1:0);
 
- if(!forward&&!side)return;
+ if(f||s){
+  const l=Math.hypot(f,s)||1;
+  f/=l;s/=l;
 
- const length=Math.hypot(forward,side)||1;
- forward/=length;
- side/=length;
+  const speed=6*dt;
+  const dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*speed;
+  const dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*speed;
 
- const speed=4.2*dt;
- const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed;
- const dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*speed;
+  const nx=Math.max(-22,Math.min(22,myX+dx));
+  const nz=Math.max(-22,Math.min(22,myZ+dz));
 
- myX=Math.max(-10.5,Math.min(10.5,myX+dx));
- myZ=Math.max(-10.5,Math.min(10.5,myZ+dz));
-
- const me=players.find(p=>p.id===myId);
- if(me){me.x=myX;me.z=myZ;me.angle=yaw}
+  if(!blocked(nx,myZ))myX=nx;
+  if(!blocked(myX,nz))myZ=nz;
+ }
 
  const now=performance.now();
- if(now-lastMoveSent>70){
+
+ if(now-lastMoveSent>65){
   socket.emit("move",{x:myX,z:myZ,angle:yaw});
   lastMoveSent=now;
  }
@@ -480,22 +628,29 @@ function movePlayer(dt){
 
 function animate(){
  requestAnimationFrame(animate);
- const dt=Math.min(clock.getDelta(),.05);
+ if(!renderer)return;
 
+ const dt=Math.min(clock.getDelta(),.05);
  movePlayer(dt);
 
- camera.position.set(myX,1.65,myZ);
+ let sx=0,sy=0;
+
+ if(performance.now()<shakeUntil){
+  sx=(Math.random()-.5)*shakePower;
+  sy=(Math.random()-.5)*shakePower;
+ }
+
+ camera.position.set(myX+sx,1.65+sy,myZ);
  camera.rotation.set(pitch,yaw,0,"YXZ");
 
- // 手臂揮擊動畫
- if(hand && swingStart){
+ if(hand&&swingStart){
   const t=(performance.now()-swingStart)/420;
 
   if(t<1){
-   const power=Math.sin(t*Math.PI);
-   hand.rotation.x=-.18-power*1.05;
-   hand.position.z=-.85+power*.30;
-   hand.position.y=-.43+power*.12;
+   const p=Math.sin(t*Math.PI);
+   hand.rotation.x=-.18-p*1.05;
+   hand.position.z=-.85+p*.3;
+   hand.position.y=-.43+p*.12;
   }else{
    swingStart=0;
    hand.rotation.x=-.18;
@@ -503,7 +658,6 @@ function animate(){
   }
  }
 
- // 顯示其他玩家
  for(const p of players){
   if(p.id===myId)continue;
 
@@ -512,12 +666,15 @@ function animate(){
     0xff7954,0x4ea5d9,0x9b7ede,0x56b881,
     0xe0a83d,0xe56ca8,0x55bfc0,0xa4b65b
    ];
-   objects[p.id]=createCharacter(colors[players.indexOf(p)%8]);
+
+   objects[p.id]=createCharacter(
+    colors[players.indexOf(p)%8]
+   );
    scene.add(objects[p.id]);
   }
 
   objects[p.id].position.set(p.x||0,0,p.z||0);
-  if(p.angle!==undefined)objects[p.id].rotation.y=p.angle;
+  objects[p.id].rotation.y=p.angle||0;
  }
 
  for(const id of Object.keys(objects)){
@@ -527,17 +684,22 @@ function animate(){
   }
  }
 
+ if(performance.now()>toastUntil){
+  $("toast").style.opacity=0;
+ }
+
  renderer.render(scene,camera);
 }
 
 setInterval(()=>{
  if(phase!=="playing"||!window.currentEndsAt)return;
 
- const seconds=Math.max(
+ const s=Math.max(
   0,Math.ceil((window.currentEndsAt-Date.now())/1000)
  );
- $("clock").textContent="⏱ "+seconds+" 秒";
-},250);
+
+ $("clock").textContent="⏱ "+s+" 秒";
+},200);
 </script>
 </body>
 </html>
