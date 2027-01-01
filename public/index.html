@@ -374,7 +374,7 @@ function makeHand(){
  g.position.set(.48,-.43,-.85);
  g.rotation.x=-.18;
  g.rotation.y=-.12;
- g.scale.setScalar(1.35);
+ g.scale.setScalar(1.7);
  camera.add(g);
  return g;
 }
@@ -739,7 +739,7 @@ document.addEventListener("mousemove",e=>{
  lastPointerX=e.clientX;
  lastPointerY=e.clientY;
  yaw-=dx*.004;
- pitch+=dy*.003;
+ pitch+=dy*.00065;
  pitch=Math.max(-1.15,Math.min(1.15,pitch));
 });
 
@@ -846,7 +846,7 @@ $("view").addEventListener("touchmove",e=>{
  for(const t of e.changedTouches){
   if(t.identifier!==touchLookId)continue;
   yaw-=(t.clientX-lastTouchX)*.004;
-  pitch+=(t.clientY-lastTouchY)*.003;
+  pitch+=(t.clientY-lastTouchY)*.00065;
   pitch=Math.max(-1.15,Math.min(1.15,pitch));
   lastTouchX=t.clientX;
   lastTouchY=t.clientY;
