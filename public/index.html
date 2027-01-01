@@ -917,7 +917,6 @@ function movePlayer(dt){
   if(Math.abs(stickX)>.08||Math.abs(stickY)>.08){
    // 以實際世界座標的移動向量決定角色朝向，不依賴鏡頭角度。
    playerFacingYaw=Math.atan2(-dx,-dz);
-   yaw=playerFacingYaw;
   }else{
    playerFacingYaw=yaw;
   }
