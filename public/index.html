@@ -1135,38 +1135,35 @@ function movePlayer(dt){
   wishZ=-Math.cos(yaw)*f-Math.sin(yaw)*s;
  }
 
- // 霓虹風格身法：空中加速不封頂，落地保留已累積的高速。
+ // 平滑 FPS 身法：地面加速有重量感、鬆開方向鍵自然滑停；空中可控但不會無限加速。
  const airborne=jumpY>.03||jumpVelocity>0;
+ const speed=Math.hypot(velocityX,velocityZ);
  if(hasInput){
   if(airborne){
-   const airAccel=16;
+   const airAccel=13.5;
    velocityX+=wishX*airAccel*dt;
    velocityZ+=wishZ*airAccel*dt;
-   if(Math.abs(s)>.18&&Math.abs(f)>.18){
-    const strafeBoost=11*dt;
-    velocityX+=wishX*strafeBoost;
-    velocityZ+=wishZ*strafeBoost;
+   const airMax=13.5;
+   const nextSpeed=Math.hypot(velocityX,velocityZ);
+   if(nextSpeed>airMax){
+    velocityX*=airMax/nextSpeed;
+    velocityZ*=airMax/nextSpeed;
    }
   }else{
-   const groundAccel=26;
-   const targetX=wishX*9,targetZ=wishZ*9;
-   velocityX+=(targetX-velocityX)*Math.min(1,groundAccel*dt);
-   velocityZ+=(targetZ-velocityZ)*Math.min(1,groundAccel*dt);
+   const groundMax=9.5;
+   const accel=hasInput?30:0;
+   const targetX=wishX*groundMax,targetZ=wishZ*groundMax;
+   const dx=targetX-velocityX,dz=targetZ-velocityZ;
+   const delta=Math.hypot(dx,dz),step=accel*dt;
+   if(delta>step&&delta>0){velocityX+=dx/delta*step;velocityZ+=dz/delta*step;}
+   else{velocityX=targetX;velocityZ=targetZ;}
   }
  }else if(!airborne){
-  const friction=Math.exp(-1.1*dt);
+  const friction=Math.exp(-7.5*dt);
   velocityX*=friction;velocityZ*=friction;
+  if(Math.hypot(velocityX,velocityZ)<.035){velocityX=0;velocityZ=0;}
  }else{
-  velocityX*=Math.exp(-.08*dt);velocityZ*=Math.exp(-.08*dt);
- }
- // 正常地面速度限制不會削掉跳躍累積後的高速。
- if(!airborne){
-  const maxGroundSpeed=24;
-  const speedNow=Math.hypot(velocityX,velocityZ);
-  if(speedNow>maxGroundSpeed&&speedNow<26){
-   velocityX*=maxGroundSpeed/speedNow;
-   velocityZ*=maxGroundSpeed/speedNow;
-  }
+  velocityX*=Math.exp(-.12*dt);velocityZ*=Math.exp(-.12*dt);
  }
 
  const nx=Math.max(-55,Math.min(55,myX+velocityX*dt));
@@ -1302,7 +1299,14 @@ function animate(){
   }
 
   const avatar=objects[p.id];
-  avatar.position.set(p.x||0,terrainHeight(p.x||0,p.z||0)+(p.jumpY||0),p.z||0);
+  if(!avatar.userData.smoothPos){
+   avatar.userData.smoothPos={x:p.x||0,z:p.z||0};
+   avatar.position.set(p.x||0,terrainHeight(p.x||0,p.z||0)+(p.jumpY||0),p.z||0);
+  }
+  const smooth=avatar.userData.smoothPos;
+  smooth.x=THREE.MathUtils.damp(smooth.x,p.x||0,18,dt);
+  smooth.z=THREE.MathUtils.damp(smooth.z,p.z||0,18,dt);
+  avatar.position.set(smooth.x,terrainHeight(smooth.x,smooth.z)+(p.jumpY||0),smooth.z);
   const targetYaw=Number.isFinite(p.angle)?p.angle:0;
   const yawDiff=Math.atan2(Math.sin(targetYaw-avatar.rotation.y),Math.cos(targetYaw-avatar.rotation.y));
   avatar.rotation.y+=yawDiff*(1-Math.exp(-dt*12));
