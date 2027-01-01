@@ -154,25 +154,29 @@ io.on("connection", socket => {
     });
   });
 
-  socket.on("hit", ({ angle } = {}) => {
+  socket.on("hit", ({ angle, type = "normal" } = {}) => {
     const room = rooms.get(socket.data.roomCode);
     const attacker = room?.players.get(socket.id);
 
     if (!attacker || room.phase !== "playing") return;
     if (!Number.isFinite(angle)) return;
+    if (!["normal", "special"].includes(type)) return;
 
     const now = Date.now();
+    const special = type === "special";
+    const cooldown = special ? 1800 : 500;
+    const lastUsed = special ? (attacker.lastSpecialHit || 0) : attacker.lastHit;
+    if (now - lastUsed < cooldown) return;
 
-    if (now - attacker.lastHit < 500) return;
-
-    attacker.lastHit = now;
+    if (special) attacker.lastSpecialHit = now;
+    else attacker.lastHit = now;
     attacker.angle = angle;
 
     const fx = Math.sin(angle);
     const fz = -Math.cos(angle);
 
     let target = null;
-    let closest = 3.5;
+    let closest = special ? 5.0 : 3.5;
 
     for (const other of room.players.values()) {
       if (other.id === attacker.id) continue;
@@ -213,8 +217,8 @@ io.on("connection", socket => {
       const dz = target.z - attacker.z;
       const len = Math.hypot(dx, dz) || 1;
 
-      target.x = Math.max(-54, Math.min(54, target.x + dx / len * 0.75));
-      target.z = Math.max(-54, Math.min(54, target.z + dz / len * 0.75));
+      target.x = Math.max(-54, Math.min(54, target.x + dx / len * (special ? 1.6 : 0.75)));
+      target.z = Math.max(-54, Math.min(54, target.z + dz / len * (special ? 1.6 : 0.75)));
 
       io.to(room.code).emit("hitEffect", {
         attacker: attacker.id,
