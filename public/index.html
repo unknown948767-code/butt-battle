@@ -274,7 +274,8 @@ $("training").onclick=()=>{
  $("status").textContent="🎯 訓練開始！瞄準機器人並用左鍵或右鍵攻擊。";
  $("clock").textContent="訓練模式";
  $("myHits").textContent="0";$("myTaken").textContent="0";$("myCombo").textContent="—";
- document.querySelector("#leaderboard h3").textContent="🎯 訓練成績";
+ const trainingTitle=$("leaderboard")?.querySelector("h3");
+  if(trainingTitle)trainingTitle.textContent="🎯 訓練成績";
  $("leaderboardRows").innerHTML='<div class="lb-row"><span>命中</span><b id="trainingScore">0</b></div><div class="lb-empty">擊中機器人累積分數</div>';
  setup3D();spawnTrainingBots();
 };
