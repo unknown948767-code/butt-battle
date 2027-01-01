@@ -49,6 +49,7 @@ function joinRoom(socket, room, name, callback) {
     x: spawn[0],
     z: spawn[1],
     angle: spawn[2],
+    jumpY: 0,
     score: 0,
     hitsTaken: 0,
     combo: 0,
@@ -180,6 +181,8 @@ io.on("connection", socket => {
       const dz = other.z - attacker.z;
       const distance = Math.hypot(dx, dz);
 
+      // 高低差太大時拍擊不會命中，跳躍能成為有效閃避手段。
+      if (Math.abs((other.jumpY || 0) - (attacker.jumpY || 0)) > 1.05) continue;
       if (distance > closest || distance < 0.25) continue;
 
       const aimDot = (dx * fx + dz * fz) / distance;
