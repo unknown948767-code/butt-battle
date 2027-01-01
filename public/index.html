@@ -155,13 +155,10 @@ const keys={w:false,a:false,s:false,d:false};
 const clock=new THREE.Clock();
 
 const obstacles=[
-[-5,-3,2.2,2.2],
-[5,-3,2.2,2.2],
-[-5,4,2.5,1.8],
-[5,4,2.5,1.8],
-[0,0,2,2],
-[-8,1,1.5,3],
-[8,-1,1.5,3]
+[-13,0,3,7],[13,0,3,7],
+[-7,-10,5,2.5],[7,-10,5,2.5],
+[-7,10,5,2.5],[7,10,5,2.5],
+[0,-16,7,2],[0,16,7,2]
 ];
 
 function showError(t){$("error").textContent=t}
@@ -1122,7 +1119,7 @@ function animate(){
   }
 
   const avatar=objects[p.id];
-  avatar.position.set(p.x||0,p.jumpY||0,p.z||0);
+  avatar.position.set(p.x||0,terrainHeight(p.x||0,p.z||0)+(p.jumpY||0),p.z||0);
   const targetYaw=Number.isFinite(p.angle)?p.angle:0;
   const yawDiff=Math.atan2(Math.sin(targetYaw-avatar.rotation.y),Math.cos(targetYaw-avatar.rotation.y));
   avatar.rotation.y+=yawDiff*(1-Math.exp(-dt*12));
