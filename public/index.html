@@ -916,7 +916,7 @@ function triggerJump(){
   jumpBufferUntil=0;
  }else{
   // 提前輸入跳躍：落地前短時間內按下，著地瞬間自動接續跳。
-  jumpBufferUntil=performance.now()+260;
+  jumpBufferUntil=performance.now()+1100;
  }
 }
 
@@ -999,35 +999,35 @@ function movePlayer(dt){
   wishZ=-Math.cos(yaw)*f-Math.sin(yaw)*s;
  }
 
- // 霓虹風格高速身法：地面有速度上限，空中不設速度上限。
- // 空中持續轉向可累積速度，斜向輸入時額外增加加速度。
+ // 霓虹風格身法：空中加速不封頂，落地保留已累積的高速。
  const airborne=jumpY>.03||jumpVelocity>0;
  if(hasInput){
   if(airborne){
-   const airAccel=8.5;
+   const airAccel=16;
    velocityX+=wishX*airAccel*dt;
    velocityZ+=wishZ*airAccel*dt;
    if(Math.abs(s)>.18&&Math.abs(f)>.18){
-    const strafeBoost=7.5*dt;
+    const strafeBoost=11*dt;
     velocityX+=wishX*strafeBoost;
     velocityZ+=wishZ*strafeBoost;
    }
   }else{
-   const groundAccel=24;
-   velocityX+=(wishX*6-velocityX)*Math.min(1,groundAccel*dt);
-   velocityZ+=(wishZ*6-velocityZ)*Math.min(1,groundAccel*dt);
+   const groundAccel=42;
+   const targetX=wishX*6,targetZ=wishZ*6;
+   velocityX+=(targetX-velocityX)*Math.min(1,groundAccel*dt);
+   velocityZ+=(targetZ-velocityZ)*Math.min(1,groundAccel*dt);
   }
  }else if(!airborne){
-  const friction=Math.exp(-12*dt);
+  const friction=Math.exp(-3.2*dt);
   velocityX*=friction;velocityZ*=friction;
  }else{
-  velocityX*=Math.exp(-.12*dt);velocityZ*=Math.exp(-.12*dt);
+  velocityX*=Math.exp(-.08*dt);velocityZ*=Math.exp(-.08*dt);
  }
- // 只限制地面速度；在空中保留所有累積速度。
+ // 正常地面速度限制不會削掉跳躍累積後的高速。
  if(!airborne){
   const maxGroundSpeed=6;
   const speedNow=Math.hypot(velocityX,velocityZ);
-  if(speedNow>maxGroundSpeed){
+  if(speedNow>maxGroundSpeed&&speedNow<7.2){
    velocityX*=maxGroundSpeed/speedNow;
    velocityZ*=maxGroundSpeed/speedNow;
   }
@@ -1048,13 +1048,12 @@ function movePlayer(dt){
    }
   }
   if(!landedOnBox&&jumpY<=0){jumpY=0;jumpVelocity=0;}
-  // 地面或箱頂落地時，若有預輸入跳躍就立刻起跳，避免落地僵直。
-  if(jumpY===0||landedOnBox){
-   if(performance.now()<=jumpBufferUntil){
-    jumpVelocity=8.8;
-    jumpBufferUntil=0;
-   }
-  }
+ }
+ // 獨立檢查落地後的跳躍緩衝，避免錯過落地那一幀。
+ const groundedNow=(jumpY<=0.001&&jumpVelocity<=0)||(Math.abs(jumpY-1.5)<.01&&jumpVelocity===0);
+ if(groundedNow&&performance.now()<=jumpBufferUntil){
+  jumpVelocity=8.8;
+  jumpBufferUntil=0;
  }
 
  const now=performance.now();
