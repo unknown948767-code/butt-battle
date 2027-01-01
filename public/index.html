@@ -21,7 +21,14 @@ button:disabled{opacity:.45}
 #game:fullscreen{width:100vw;height:100vh;border-radius:0;background:#101d30}
 #game:fullscreen canvas{width:100%;height:100%}
 #game:fullscreen #hint{font-size:15px;padding:10px 14px}
+#game.mobile-fullscreen{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;min-height:0;z-index:9998;border-radius:0}
+#game.mobile-fullscreen canvas{width:100%;height:100%}
+#mobileExitFullscreen,#mobileHitOverlay{display:none}
 #fullscreen{white-space:nowrap}
+#arena:has(#game.mobile-fullscreen) #mobileExitFullscreen{display:block;position:absolute;right:12px;top:12px;z-index:10}
+#arena:has(#game.mobile-fullscreen) #mobileHitOverlay{display:block;position:absolute;right:20px;bottom:22px;z-index:10;width:100px;height:82px;border-radius:50%;background:#ff725e;color:white}
+#arena:has(#game.mobile-fullscreen) #controls{position:fixed;right:12px;bottom:12px;z-index:10000;margin:0}
+#arena:has(#game.mobile-fullscreen) #controls #hit{display:none}
 #mobileStick{display:none;position:absolute;left:22px;bottom:22px;width:132px;height:132px;border:2px solid #fff9;border-radius:50%;background:#182b4777;touch-action:none;z-index:5}
 #stickKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;transform:translate(-50%,-50%);background:#ffe08ddd;border:2px solid white;box-shadow:0 2px 12px #0008;pointer-events:none}
 #mobileTip{display:none;position:absolute;right:12px;bottom:18px;background:#15243dcc;padding:7px 9px;border-radius:8px;font-size:12px;pointer-events:none}
@@ -87,6 +94,8 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 <div id="toast"></div>
 <div id="mobileStick"><div id="stickKnob"></div></div>
 <div id="mobileTip">左側輪盤移動並自動轉向・右側滑動轉視角</div>
+<button id="mobileExitFullscreen">退出全螢幕</button>
+<button id="mobileHitOverlay">拍！</button>
 <div id="credit">圖片：images.jfif</div>
 </div>
 
@@ -726,22 +735,50 @@ document.addEventListener("mouseup",e=>{
 $("view").addEventListener("mouseleave",()=>{});
 $("view").addEventListener("contextmenu",e=>e.preventDefault());
 
-$("fullscreen").onclick=async()=>{
+function isGameFullscreen(){
+ return document.fullscreenElement===$("game")||$("game").classList.contains("mobile-fullscreen");
+}
+function updateFullscreenLabel(){
+ $("fullscreen").textContent=isGameFullscreen()?"退出全螢幕":"⛶ 全螢幕";
+}
+async function enterGameFullscreen(){
+ const game=$("game");
  try{
-  if(!document.fullscreenElement){
-   await $("game").requestFullscreen();
-   $("fullscreen").textContent="退出全螢幕";
+  if(game.requestFullscreen){
+   await game.requestFullscreen();
   }else{
-   await document.exitFullscreen();
-   $("fullscreen").textContent="⛶ 全螢幕";
+   throw new Error("Fullscreen API unavailable");
   }
  }catch(e){
-  $("status").textContent="無法進入全螢幕，請檢查瀏覽器權限。";
+  // iPhone/iPad Safari 通常不允許一般 div 使用原生 Fullscreen API，
+  // 改用固定全螢幕版面，讓遊戲仍能佔滿手機畫面。
+  game.classList.add("mobile-fullscreen");
+  $("status").textContent="已切換遊戲全螢幕模式。";
+  requestAnimationFrame(resize);
  }
+ updateFullscreenLabel();
+}
+async function exitGameFullscreen(){
+ const game=$("game");
+ if(document.fullscreenElement){
+  try{await document.exitFullscreen();}catch(e){}
+ }
+ game.classList.remove("mobile-fullscreen");
+ updateFullscreenLabel();
+ requestAnimationFrame(resize);
+}
+$("fullscreen").onclick=()=>{
+ if(isGameFullscreen())exitGameFullscreen();
+ else enterGameFullscreen();
 };
-
+$("mobileExitFullscreen").onclick=exitGameFullscreen;
+$("mobileHitOverlay").addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ attack();
+});
 document.addEventListener("fullscreenchange",()=>{
- $("fullscreen").textContent=document.fullscreenElement?"退出全螢幕":"⛶ 全螢幕";
+ updateFullscreenLabel();
+ requestAnimationFrame(resize);
 });
 
 function setKey(k,v){keys[k]=v}
