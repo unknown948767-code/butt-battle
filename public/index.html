@@ -105,7 +105,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
  </div>
  <p class="small" id="handChoiceNote">目前選擇：習近平</p>
 </div>
-<div class="row"><button id="create">建立房間</button></div>
+<div class="row"><button id="create">建立房間</button><button id="training">🎯 進入訓練場</button></div>
 <div class="row">
 <input id="roomInput" maxlength="5" placeholder="房間代碼">
 <button id="join">加入房間</button>
@@ -182,6 +182,7 @@ let stickX=0,stickY=0,touchLookId=null,lastTouchX=0,lastTouchY=0;
 let scene,camera,renderer,hand,skyDome,localCharacter;
 let objects={};
 let lastHit=0,lastMoveSent=0,swingStart=0;
+let trainingMode=false,trainingBots=[],trainingHits=0;
 let jumpY=0,jumpVelocity=0;
 let shakeUntil=0,shakePower=0;
 let myHits=0,myTaken=0,myCombo=0;
@@ -266,6 +267,17 @@ $("copy").onclick=async()=>{
  }
 };
 
+$("training").onclick=()=>{
+ trainingMode=true;roomCode=null;players=[];phase="training";trainingHits=0;
+ $("lobby").style.display="none";$("arena").style.display="block";
+ $("roomLabel").textContent="單人訓練";$("start").style.display="none";$("copy").style.display="none";
+ $("status").textContent="🎯 訓練開始！瞄準機器人並用左鍵或右鍵攻擊。";
+ $("clock").textContent="訓練模式";
+ $("myHits").textContent="0";$("myTaken").textContent="0";$("myCombo").textContent="—";
+ $("leaderboard h3").textContent="🎯 訓練成績";
+ $("leaderboardRows").innerHTML='<div class="lb-row"><span>命中</span><b id="trainingScore">0</b></div><div class="lb-empty">擊中機器人累積分數</div>';
+ setup3D();spawnTrainingBots();
+};
 $("leave").onclick=()=>location.reload();
 
 socket.on("state",s=>{
@@ -306,7 +318,9 @@ socket.on("state",s=>{
   $("status").textContent="準備！比賽即將開始！";
  }
 
- if(phase==="playing"){
+ if(trainingMode){
+  hitTrainingBots(aerial,special);
+ }else if(phase==="playing"){
   window.currentCountdownEndsAt=null;
   $("status").textContent="🔥 比賽進行中！";
   window.currentEndsAt=s.endsAt||null;
@@ -769,6 +783,56 @@ function resize(){
  camera.updateProjectionMatrix();
 }
 
+function hitTrainingBots(aerial=false,special=false){
+ const reach=aerial?8:(special?6.2:4.6),threshold=special?.28:.42;
+ let hitCount=0;
+ for(const bot of trainingBots){
+  if(bot.disabled)continue;
+  const dx=bot.group.position.x-myX,dz=bot.group.position.z-myZ;
+  const dist=Math.hypot(dx,dz);
+  const facingX=-Math.sin(yaw),facingZ=-Math.cos(yaw);
+  const dot=(dx*facingX+dz*facingZ)/(dist||1);
+  if(dist<=reach&&dot>threshold){
+   bot.disabled=true;bot.group.visible=false;hitCount++;
+   setTimeout(()=>{
+    if(!trainingMode)return;
+    bot.group.position.set(bot.homeX,terrainHeight(bot.homeX,bot.homeZ),bot.homeZ);
+    bot.group.visible=true;bot.disabled=false;
+   },1200);
+  }
+ }
+ if(hitCount){
+  trainingHits+=hitCount*(aerial?3:(special?2:1));
+  const score=$("trainingScore");if(score)score.textContent=trainingHits;
+  $("myHits").textContent=trainingHits;
+  $("status").textContent=(aerial?"💥 騰空爆擊！":special?"⚡ 特殊攻擊命中！":"🎯 命中！")+" +"+hitCount;
+  sound(aerial?95:(special?180:360),.16,aerial?"sawtooth":"triangle");
+ }else{
+  $("status").textContent="揮空了！靠近一點並對準機器人。";
+ }
+}
+function spawnTrainingBots(){
+ trainingBots.forEach(b=>scene.remove(b.group));trainingBots=[];
+ const spots=[[-3,-9],[3,-11],[-9,-17],[9,-17],[0,-22],[15,-7],[-15,-7]];
+ spots.forEach((p,i)=>{
+  const g=new THREE.Group();
+  const shell=new THREE.MeshStandardMaterial({color:[0x5d9ce8,0x6dba8c,0xd58a52][i%3],metalness:.55,roughness:.38});
+  const dark=new THREE.MeshStandardMaterial({color:0x26384b,metalness:.65,roughness:.3});
+  const eye=new THREE.MeshStandardMaterial({color:0x68eaff,emissive:0x1688aa,emissiveIntensity:1.8});
+  const torso=new THREE.Mesh(new THREE.BoxGeometry(.85,1.05,.48),shell);torso.position.y=1.15;g.add(torso);
+  const head=new THREE.Mesh(new THREE.BoxGeometry(.62,.52,.55),dark);head.position.y=1.98;g.add(head);
+  for(const x of [-.16,.16]){const e=new THREE.Mesh(new THREE.SphereGeometry(.065,12,10),eye);e.position.set(x,2.02,-.29);g.add(e);}
+  const antenna=new THREE.Mesh(new THREE.CylinderGeometry(.025,.04,.28,8),dark);antenna.position.set(0,2.38,0);g.add(antenna);
+  const tip=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),eye);tip.position.set(0,2.54,0);g.add(tip);
+  for(const x of [-.53,.53]){
+   const arm=new THREE.Mesh(new THREE.BoxGeometry(.2,.72,.22),dark);arm.position.set(x,1.25,0);g.add(arm);
+   const fist=new THREE.Mesh(new THREE.SphereGeometry(.17,12,10),shell);fist.position.set(x,.82,0);g.add(fist);
+   const leg=new THREE.Mesh(new THREE.BoxGeometry(.25,.55,.3),dark);leg.position.set(x*.48,.32,0);g.add(leg);
+  }
+  g.position.set(p[0],terrainHeight(p[0],p[1]),p[1]);g.rotation.y=Math.PI;g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  scene.add(g);trainingBots.push({group:g,homeX:p[0],homeZ:p[1],disabled:false,phase:i*.8});
+ });
+}
 function attack(type="normal"){
  const now=Date.now();
  const aerial=type==="special"&&jumpY>.65;
@@ -1121,12 +1185,21 @@ function movePlayer(dt){
  }
 }
 
+function animateTrainingBots(dt){
+ if(!trainingMode)return;
+ const t=performance.now()*.002;
+ for(const b of trainingBots)if(!b.disabled){
+  b.group.position.y=terrainHeight(b.homeX,b.homeZ)+Math.sin(t+b.phase)*.045;
+  b.group.rotation.y=Math.PI+Math.sin(t*.45+b.phase)*.12;
+ }
+}
 function animate(){
  requestAnimationFrame(animate);
  if(!renderer)return;
 
  const dt=Math.min(clock.getDelta(),.05);
  movePlayer(dt);
+ animateTrainingBots(dt);
 
  // 鏡頭可立即轉動，身體則像 Roblox 第一人稱一樣平滑跟隨鏡頭方向。
  const yawDelta=Math.atan2(Math.sin(yaw-playerFacingYaw),Math.cos(yaw-playerFacingYaw));
