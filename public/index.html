@@ -877,6 +877,9 @@ $("view").addEventListener("mousedown",e=>{
   attack("normal");
  }else if(e.button===2){
   e.preventDefault();
+  rotatingView=true;
+  lastPointerX=e.clientX;
+  lastPointerY=e.clientY;
   attack("special");
  }
 });
