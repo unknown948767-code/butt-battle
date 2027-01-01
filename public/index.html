@@ -18,6 +18,10 @@ button:disabled{opacity:.45}
 .row{display:flex;gap:8px;margin:8px 0}
 .row>*{flex:1}
 #game{height:570px;background:#8bd4e5;border-radius:12px;overflow:hidden;position:relative}
+#game:fullscreen{width:100vw;height:100vh;border-radius:0;background:#101d30}
+#game:fullscreen canvas{width:100%;height:100%}
+#game:fullscreen #hint{font-size:15px;padding:10px 14px}
+#fullscreen{white-space:nowrap}
 canvas{width:100%;height:100%;display:block;touch-action:none}
 #arena{display:none}
 #players{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
@@ -71,7 +75,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 
 <div id="game">
 <canvas id="view"></canvas>
-<div id="hint">WASD 移動・滑鼠轉向・左鍵揮手</div>
+<div id="hint">WASD 移動・按住右鍵拖曳轉向・左鍵拍擊</div>
 <div id="crosshair"></div>
 <div id="toast"></div>
 <div id="credit">圖片：images.jfif</div>
@@ -80,6 +84,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 <div class="row">
 <button id="start">開始對戰</button>
 <button id="copy">複製房間代碼</button>
+<button id="fullscreen">⛶ 全螢幕</button>
 </div>
 
 <div id="players"></div>
@@ -96,7 +101,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 <button id="hit">拍！</button>
 </div>
 
-<p class="small">電腦：WASD 移動、滑鼠轉向、左鍵揮手。手機：方向鍵和拍擊按鈕。</p>
+<p class="small">電腦：WASD 移動、按住滑鼠右鍵拖曳轉向、左鍵拍擊。手機：方向鍵和拍擊按鈕。</p>
 <button id="leave">離開房間</button>
 </section>
 </main>
@@ -347,24 +352,75 @@ function makeHand(){
 function createCharacter(color){
  const g=new THREE.Group();
 
+ // 圓潤的卡通身體與肩膀
  const body=new THREE.Mesh(
-  new THREE.CapsuleGeometry(.42,.75,4,10),mat(color)
+  new THREE.CapsuleGeometry(.39,.78,6,14),mat(color)
  );
- body.position.y=.9;
+ body.position.y=1.02;
  g.add(body);
 
- const head=new THREE.Mesh(
-  new THREE.SphereGeometry(.3,16,12),mat(0xffd5b5)
+ const shoulders=new THREE.Mesh(
+  new THREE.SphereGeometry(.43,18,14),mat(color)
  );
- head.position.y=1.65;
+ shoulders.scale.set(1.12,.62,.72);
+ shoulders.position.set(0,1.38,0);
+ g.add(shoulders);
+
+ // 頭部、簡單五官
+ const head=new THREE.Mesh(
+  new THREE.SphereGeometry(.3,20,16),mat(0xffd5b5)
+ );
+ head.position.y=1.78;
  g.add(head);
 
- const target=new THREE.Mesh(
-  new THREE.SphereGeometry(.48,18,14),mat(0xff9fca)
+ const eyeMat=new THREE.MeshBasicMaterial({color:0x263247});
+ for(const x of [-.105,.105]){
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.027,8,8),eyeMat);
+  eye.position.set(x,1.81,-.27);
+  g.add(eye);
+ }
+
+ // 加強臀部立體感：兩側圓潤的卡通臀型，位於角色背面
+ const hipMat=mat(0xffa0c4);
+ for(const x of [-.205,.205]){
+  const cheek=new THREE.Mesh(
+   new THREE.SphereGeometry(.3,20,16),hipMat
+  );
+  cheek.scale.set(1.08,1.12,.86);
+  cheek.position.set(x,.78,.285);
+  g.add(cheek);
+ }
+
+ // 對手整體外發光輪廓：用背面放大的半透明外殼形成描邊
+ const glowMat=new THREE.MeshBasicMaterial({
+  color:0x55f5ff,transparent:true,opacity:.62,
+  side:THREE.BackSide,depthWrite:false
+ });
+ const bodyGlow=new THREE.Mesh(
+  new THREE.CapsuleGeometry(.43,.82,6,14),glowMat
  );
- target.scale.set(1.15,.8,1);
- target.position.set(0,.8,.48);
- g.add(target);
+ bodyGlow.position.y=1.02;
+ bodyGlow.scale.set(1.13,1.08,1.13);
+ g.add(bodyGlow);
+
+ const headGlow=new THREE.Mesh(
+  new THREE.SphereGeometry(.34,18,14),
+  glowMat.clone()
+ );
+ headGlow.position.y=1.78;
+ headGlow.scale.setScalar(1.12);
+ g.add(headGlow);
+
+ const hipGlowMat=glowMat.clone();
+ hipGlowMat.opacity=.48;
+ for(const x of [-.205,.205]){
+  const halo=new THREE.Mesh(
+   new THREE.SphereGeometry(.32,18,14),hipGlowMat
+  );
+  halo.scale.set(1.15,1.18,.95);
+  halo.position.set(x,.78,.285);
+  g.add(halo);
+ }
 
  return g;
 }
@@ -624,28 +680,54 @@ function attack(){
  }
 }
 
+let rotatingView=false,lastPointerX=0,lastPointerY=0;
+
 $("view").addEventListener("mousedown",e=>{
  if(e.button===0){
   e.preventDefault();
   attack();
+ }else if(e.button===2){
+  e.preventDefault();
+  rotatingView=true;
+  lastPointerX=e.clientX;
+  lastPointerY=e.clientY;
  }
 });
-
-$("view").addEventListener("click",()=>{
- if(!/Android|iPhone|iPad/i.test(navigator.userAgent)&&
- document.pointerLockElement!==$("view")){
-  $("view").requestPointerLock?.();
- }
-});
-
-$("view").addEventListener("contextmenu",e=>e.preventDefault());
 
 document.addEventListener("mousemove",e=>{
- if(document.pointerLockElement===$("view")){
-  yaw-=e.movementX*.0025;
-  pitch-=e.movementY*.002;
-  pitch=Math.max(-1.15,Math.min(1.15,pitch));
+ if(!rotatingView)return;
+ const dx=e.clientX-lastPointerX;
+ const dy=e.clientY-lastPointerY;
+ lastPointerX=e.clientX;
+ lastPointerY=e.clientY;
+ yaw-=dx*.004;
+ pitch-=dy*.003;
+ pitch=Math.max(-1.15,Math.min(1.15,pitch));
+});
+
+document.addEventListener("mouseup",e=>{
+ if(e.button===2)rotatingView=false;
+});
+
+$("view").addEventListener("mouseleave",()=>{});
+$("view").addEventListener("contextmenu",e=>e.preventDefault());
+
+$("fullscreen").onclick=async()=>{
+ try{
+  if(!document.fullscreenElement){
+   await $("game").requestFullscreen();
+   $("fullscreen").textContent="退出全螢幕";
+  }else{
+   await document.exitFullscreen();
+   $("fullscreen").textContent="⛶ 全螢幕";
+  }
+ }catch(e){
+  $("status").textContent="無法進入全螢幕，請檢查瀏覽器權限。";
  }
+};
+
+document.addEventListener("fullscreenchange",()=>{
+ $("fullscreen").textContent=document.fullscreenElement?"退出全螢幕":"⛶ 全螢幕";
 });
 
 function setKey(k,v){keys[k]=v}
