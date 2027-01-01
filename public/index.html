@@ -130,7 +130,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 <div id="game">
 <canvas id="view"></canvas>
 <div id="hint">WASD 移動・右鍵轉向・左鍵拍擊</div>
-<button id="inGamePresidentPreview" style="position:absolute;left:10px;top:52px;z-index:6;padding:8px 11px;background:#ffc15e;color:#19263b">拳套旋轉一圈 (Y)</button>
+<button id="inGamePresidentPreview" style="position:absolute;left:10px;top:52px;z-index:6;padding:8px 11px;background:#ffc15e;color:#19263b">檢視拳套 (Y)</button>
 <div id="crosshair"></div>
 <div id="leaderboard">
  <h3>🏆 即時排行榜</h3>
@@ -388,10 +388,10 @@ function box(x,y,z,sx,sy,sz,color){
  return m;
 }
 
-let handSpinStart=0;
-function spinHandOnce(){
+let handInspectStart=0;
+function inspectHand(){
  if(!hand)return;
- handSpinStart=performance.now();
+ handInspectStart=performance.now();
 }
 $("inGamePresidentPreview").addEventListener("click",spinHandOnce);
 
@@ -950,7 +950,7 @@ document.addEventListener("wheel",e=>{
 },{capture:true,passive:false});
 
 document.addEventListener("keydown",e=>{
- if(e.key.toLowerCase()==="y"&&!e.repeat&&$("arena").style.display==="block"){e.preventDefault();spinHandOnce();return;}
+ if(e.key.toLowerCase()==="y"&&!e.repeat&&$("arena").style.display==="block"){e.preventDefault();inspectHand();return;}
  if(e.code==="Escape"&&$("presidentPreview").classList.contains("open")){closePresidentPreview();return;}
  if(e.code==="Space"){
   e.preventDefault();
@@ -1121,11 +1121,31 @@ function animate(){
   const walkT=performance.now()*.012;
   const bob=moving?Math.sin(walkT)*.035:0;
   hand.position.set(.58,-.70+bob,-1.20);
-  const spinElapsed=handSpinStart?Math.max(0,(performance.now()-handSpinStart)/1150):2;
-  const spinProgress=Math.min(1,spinElapsed);
-  const spinAngle=spinProgress<1?(spinProgress*spinProgress*(3-2*spinProgress))*Math.PI*2:0;
-  if(spinProgress>=1)handSpinStart=0;
-  hand.rotation.set(-.18+(moving?Math.sin(walkT)*.045:0),-.12+spinAngle,0);
+  // 像特戰檢視武器：抬起、翻看兩側與背面，再順勢收回。
+  const inspectDuration=1750;
+  const inspectT=handInspectStart?Math.min(1,(performance.now()-handInspectStart)/inspectDuration):1;
+  const inspectKeys=[
+   [0,0,0,0,0,0],
+   [.16,-.10,.20,-.12,-.42,.16],
+   [.34,-.22,.30,-.82,-.72,.48],
+   [.52,.18,.18,-.42,.88,-.36],
+   [.70,.12,.10,.34,1.18,.28],
+   [.86,-.06,.04,-.24,.42,-.18],
+   [1,0,0,0,0,0]
+  ];
+  let inspectPose=[0,0,0,0,0,0];
+  for(let i=0;i<inspectKeys.length-1;i++){
+   const a=inspectKeys[i],b=inspectKeys[i+1];
+   if(inspectT>=a[0]&&inspectT<=b[0]){
+    const u=(inspectT-a[0])/(b[0]-a[0]);
+    const e=u*u*(3-2*u);
+    inspectPose=a.map((v,j)=>j===0?0:v+(b[j]-v)*e);
+    break;
+   }
+  }
+  if(handInspectStart&&inspectT>=1)handInspectStart=0;
+  hand.position.set(.58+inspectPose[1],-.70+bob+inspectPose[2],-1.20+inspectPose[3]);
+  hand.rotation.set(-.18+(moving?Math.sin(walkT)*.045:0)+inspectPose[4],-.12+inspectPose[5],inspectPose[1]*.9);
   if(swingStart){
    const t=(performance.now()-swingStart)/420;
    if(t<1){
@@ -1133,10 +1153,10 @@ function animate(){
     const strike=Math.max(0,Math.sin(Math.max(0,(t-.28)/.72*Math.PI)));
     const recoil=t>.72?Math.sin((t-.72)/.28*Math.PI):0;
     hand.rotation.x=-.18+windup*.42-strike*.95+recoil*.12;
-    hand.rotation.y=-.12+spinAngle-strike*.18;
-    hand.position.z=-1.20+windup*.12+strike*.42;
-    hand.position.y=-.70+windup*.04+strike*.10+bob;
-    hand.position.x=.58-strike*.07;
+    hand.rotation.y=-.12+inspectPose[5]-strike*.18;
+    hand.position.z=-1.20+inspectPose[3]+windup*.12+strike*.42;
+    hand.position.y=-.70+inspectPose[2]+windup*.04+strike*.10+bob;
+    hand.position.x=.58+inspectPose[1]-strike*.07;
    }else{
     swingStart=0;
    }
