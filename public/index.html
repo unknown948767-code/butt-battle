@@ -593,8 +593,8 @@ function addBillboard(){
 }
 
 function terrainHeight(x,z){
- // 對稱競技場地形：中央交戰區平坦，南北兩端以寬斜坡連接高台。
- const edge=Math.abs(z);
+ // 四邊對稱斜坡：中央保留平坦區，東西南北四側都能沿寬坡登上外圍高台。
+ const edge=Math.max(Math.abs(x),Math.abs(z));
  if(edge<=22)return 0;
  if(edge>=38)return 5;
  const t=(edge-22)/16;
@@ -639,8 +639,15 @@ function addArena(){
 
  // 草原上的自然土路：不使用霓虹線條、金屬平台或科技裝置。
  const pathMat=new THREE.MeshStandardMaterial({color:0x9a8051,roughness:1});
- const path=new THREE.Mesh(new THREE.PlaneGeometry(7,78),pathMat);
- path.rotation.x=-Math.PI/2;path.position.set(0,.025,0);scene.add(path);
+ const pathGeo=new THREE.PlaneGeometry(7,78,8,100);
+ const pathPos=pathGeo.attributes.position;
+ for(let i=0;i<pathPos.count;i++){
+  const px=pathPos.getX(i),pz=-pathPos.getY(i);
+  pathPos.setZ(i,terrainHeight(px,pz)+.035);
+ }
+ pathGeo.computeVertexNormals();
+ const path=new THREE.Mesh(pathGeo,pathMat);
+ path.rotation.x=-Math.PI/2;scene.add(path);
 
  // 原本的掩體保留遊戲碰撞位置，改成自然岩石，不再像科技箱。
  for(const [x,z,w,d] of obstacles){
@@ -664,9 +671,9 @@ function addArena(){
   const angle=rand()*Math.PI*2,r=39+rand()*17;
   const x=Math.cos(angle)*r,z=Math.sin(angle)*r;
   const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.28,2.4,7),trunkMat);
-  trunk.position.set(x,1.2,z);trunk.castShadow=true;scene.add(trunk);
+  trunk.position.set(x,terrainHeight(x,z)+1.2,z);trunk.castShadow=true;scene.add(trunk);
   const crown=new THREE.Mesh(new THREE.SphereGeometry(1.35,9,7),greenMats[i%3]);
-  crown.scale.set(1.1,1.15,.95);crown.position.set(x,2.8,z);crown.castShadow=true;scene.add(crown);
+  crown.scale.set(1.1,1.15,.95);crown.position.set(x,terrainHeight(x,z)+2.8,z);crown.castShadow=true;scene.add(crown);
  }
  for(let i=0;i<190;i++){
   const x=(rand()-.5)*112,z=(rand()-.5)*112;
@@ -951,7 +958,7 @@ document.addEventListener("wheel",e=>{
 
 document.addEventListener("keydown",e=>{
  if(e.key.toLowerCase()==="y"&&!e.repeat&&$("arena").style.display==="block"){e.preventDefault();inspectHand();return;}
- if(e.code==="Escape"&&$("presidentPreview").classList.contains("open")){closePresidentPreview();return;}
+
  if(e.code==="Space"){
   e.preventDefault();
   triggerJump();
