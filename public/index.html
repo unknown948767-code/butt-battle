@@ -768,9 +768,13 @@ $("view").addEventListener("mousedown",e=>{
 });
 
 document.addEventListener("mousemove",e=>{
+ // 全螢幕鎖定滑鼠時使用相對位移，游標固定在畫面中央且不會撞到螢幕邊緣。
+ if(document.pointerLockElement===$("view")){
+  yaw-=(e.movementX||0)*.012;
+  return;
+ }
  if(!rotatingView)return;
  const dx=e.clientX-lastPointerX;
- const dy=e.clientY-lastPointerY;
  lastPointerX=e.clientX;
  lastPointerY=e.clientY;
  yaw-=dx*.012;
@@ -809,6 +813,9 @@ async function enterGameFullscreen(){
 }
 async function exitGameFullscreen(){
  const game=$("game");
+ if(document.pointerLockElement){
+  try{document.exitPointerLock();}catch(e){}
+ }
  if(document.fullscreenElement){
   try{await document.exitFullscreen();}catch(e){}
  }
@@ -817,8 +824,18 @@ async function exitGameFullscreen(){
  requestAnimationFrame(resize);
 }
 $("fullscreen").onclick=()=>{
- if(isGameFullscreen())exitGameFullscreen();
- else enterGameFullscreen();
+ if(isGameFullscreen()){
+  exitGameFullscreen();
+ }else{
+  // 必須在使用者點擊事件內請求指標鎖定，瀏覽器才會允許隱藏游標。
+  if($("view").requestPointerLock){
+   try{
+    const lockResult=$("view").requestPointerLock();
+    if(lockResult&&typeof lockResult.catch==="function")lockResult.catch(()=>{});
+   }catch(e){}
+  }
+  enterGameFullscreen();
+ }
 };
 $("mobileExitFullscreen").onclick=exitGameFullscreen;
 $("mobileHitOverlay").addEventListener("pointerdown",e=>{
@@ -895,13 +912,13 @@ function triggerJump(){
  if(jumpY<=0.001||Math.abs(jumpY-1.5)<.01)jumpVelocity=8.8;
 }
 
-// 隱藏操作：滑鼠滾輪向下等同跳躍，可在落地瞬間連續滾動接續跳躍。
-$("view").addEventListener("wheel",e=>{
- if(e.deltaY>0){
+// 隱藏操作：在遊戲區域內向下滾動滑鼠滾輪即可跳躍。
+document.addEventListener("wheel",e=>{
+ if(e.deltaY>0&&($("game").contains(e.target)||document.pointerLockElement===$("view"))){
   e.preventDefault();
   triggerJump();
  }
-},{passive:false});
+},{capture:true,passive:false});
 
 document.addEventListener("keydown",e=>{
  if(e.code==="Space"){
