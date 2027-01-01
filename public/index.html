@@ -49,7 +49,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 #status{color:#ffcf70;font-weight:bold}
 .hand-picker{margin:14px 0;padding:12px;background:#172940;border:1px solid #ffffff22;border-radius:12px}
 .hand-picker-title{margin:0 0 9px;font-weight:bold;color:#ffe3a3}
-.hand-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hand-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .hand-option{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:88px;background:#354966;color:white;border:2px solid transparent;padding:8px 4px}
 .hand-option.selected{border-color:#ffd16e;background:#53627a;box-shadow:0 0 0 2px #ffd16e33}
 .hand-icon{font-size:28px}
@@ -95,13 +95,14 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 <p>建立房間，或輸入朋友的房間代碼加入！</p>
 <input id="name" maxlength="12" placeholder="輸入暱稱" value="玩家">
 <div class="hand-picker">
- <p class="hand-picker-title">🥊 選擇你的第一人稱手部造型</p>
+ <p class="hand-picker-title">🌍 選擇你的總統角色</p>
  <div class="hand-options">
-  <button type="button" class="hand-option selected" data-hand="sausage"><span class="hand-icon">🌭</span><span>香腸拳套</span></button>
-  <button type="button" class="hand-option" data-hand="blue"><span class="hand-icon">🥊</span><span>藍色手套</span></button>
-  <button type="button" class="hand-option" data-hand="red"><span class="hand-icon">🧤</span><span>紅色拳套</span></button>
+  <button type="button" class="hand-option selected" data-hand="xi"><span class="hand-icon">🇨🇳</span><span>習近平</span></button>
+  <button type="button" class="hand-option" data-hand="trump"><span class="hand-icon">🇺🇸</span><span>川普</span></button>
+  <button type="button" class="hand-option" data-hand="lai"><span class="hand-icon">🇹🇼</span><span>賴清德</span></button>
+  <button type="button" class="hand-option" data-hand="putin"><span class="hand-icon">🇷🇺</span><span>普丁</span></button>
  </div>
- <p class="small" id="handChoiceNote">目前選擇：香腸拳套</p>
+ <p class="small" id="handChoiceNote">目前選擇：習近平</p>
 </div>
 <div class="row"><button id="create">建立房間</button></div>
 <div class="row">
@@ -173,7 +174,7 @@ const socket=io();
 const $=id=>document.getElementById(id);
 
 let roomCode=null,myId=null,players=[],phase="waiting";
-let selectedHandStyle="sausage";
+let selectedHandStyle="xi";
 let myX=0,myZ=0,yaw=0,pitch=0,playerFacingYaw=0;
 let stickX=0,stickY=0,touchLookId=null,lastTouchX=0,lastTouchY=0;
 let scene,camera,renderer,hand,skyDome,localCharacter;
@@ -200,7 +201,7 @@ document.querySelectorAll(".hand-option").forEach(button=>{
  button.addEventListener("click",()=>{
   selectedHandStyle=button.dataset.hand;
   document.querySelectorAll(".hand-option").forEach(b=>b.classList.toggle("selected",b===button));
-  const names={sausage:"香腸拳套",blue:"藍色手套",red:"紅色拳套"};
+  const names={xi:"習近平",trump:"川普",lai:"賴清德",putin:"普丁"};
   $("handChoiceNote").textContent="目前選擇："+names[selectedHandStyle];
  });
 });
@@ -387,44 +388,58 @@ function box(x,y,z,sx,sy,sz,color){
 
 function makeHand(){
  const g=new THREE.Group();
- const styles={
-  sausage:{main:0xf28ca5,light:0xffb5c5,dark:0xc95e7b},
-  blue:{main:0x398bdc,light:0x83c5ff,dark:0x174b91},
-  red:{main:0xe34f50,light:0xff9290,dark:0x922d39}
+ const people={
+  xi:{skin:0xf0c6a5,hair:0x202020,suit:0x263b58,tie:0xb52f36,style:"side"},
+  trump:{skin:0xf2bd91,hair:0xe7b64d,suit:0x17294b,tie:0xc83232,style:"swoop"},
+  lai:{skin:0xf0c5a5,hair:0x24272b,suit:0x243c59,tie:0x4b83b7,style:"neat"},
+  putin:{skin:0xeac3a5,hair:0xaaa49a,suit:0x303943,tie:0x526b84,style:"short"}
  };
- const s=styles[selectedHandStyle]||styles.sausage;
- const main=new THREE.MeshStandardMaterial({color:s.main,roughness:.48});
- const light=new THREE.MeshStandardMaterial({color:s.light,roughness:.5});
- const dark=new THREE.MeshStandardMaterial({color:s.dark,roughness:.58});
- const shine=new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false});
- const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.115,.43,6,12),main);
+ const p=people[selectedHandStyle]||people.xi;
+ const mat=(color,roughness=.62)=>new THREE.MeshStandardMaterial({color,roughness});
+ const skin=mat(p.skin),hair=mat(p.hair),suit=mat(p.suit),tie=mat(p.tie),white=mat(0xf5f2e9);
+ const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.43,6,12),suit);
  arm.rotation.x=-Math.PI/2;arm.position.set(0,-.34,.2);g.add(arm);
- const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.16,18),dark);
+ const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.17,18),suit);
  cuff.rotation.x=Math.PI/2;cuff.position.set(0,-.12,.015);g.add(cuff);
- if(selectedHandStyle==="red"){
-  // 厚實的圓形拳擊手套
-  const glove=new THREE.Mesh(new THREE.SphereGeometry(1,24,20),main);
-  glove.scale.set(.27,.32,.25);glove.position.set(0,.12,-.16);g.add(glove);
-  const thumb=new THREE.Mesh(new THREE.SphereGeometry(.12,16,12),light);
-  thumb.scale.set(1,1.25,1);thumb.position.set(-.23,.02,-.13);g.add(thumb);
-  const band=new THREE.Mesh(new THREE.TorusGeometry(.12,.014,8,24),light);
-  band.position.set(0,-.13,-.16);g.add(band);
- }else{
-  const fist=new THREE.Mesh(new THREE.SphereGeometry(1,24,20),main);
-  fist.scale.set(.245,.31,.22);fist.position.set(0,.105,-.16);g.add(fist);
-  for(let i=0;i<4;i++){
-   const knuckle=new THREE.Mesh(new THREE.SphereGeometry(.092,16,12),light);
-   knuckle.scale.set(.88,1.12,.82);
-   knuckle.position.set((i-1.5)*.105,.315,-.17);g.add(knuckle);
-  }
-  const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.17,6,12),light);
-  thumb.position.set(-.235,.035,-.12);thumb.rotation.z=-.92;g.add(thumb);
-  if(selectedHandStyle==="sausage"){
-   const glint=new THREE.Mesh(new THREE.SphereGeometry(.055,12,8),shine);
-   glint.scale.set(1.5,.55,.3);glint.position.set(-.09,.22,-.355);g.add(glint);
-   const seam=new THREE.Mesh(new THREE.TorusGeometry(.105,.012,6,20),dark);
-   seam.position.set(0,-.17,-.15);g.add(seam);
-  }
+ // 西裝肩膀與領帶，讓角色像一個迷你總統公仔。
+ const shoulders=new THREE.Mesh(new THREE.SphereGeometry(1,20,16),suit);
+ shoulders.scale.set(.29,.17,.20);shoulders.position.set(0,-.015,-.13);g.add(shoulders);
+ const shirt=new THREE.Mesh(new THREE.ConeGeometry(.105,.19,4),white);
+ shirt.position.set(0,-.08,-.285);shirt.rotation.z=Math.PI;g.add(shirt);
+ const tieMesh=new THREE.Mesh(new THREE.BoxGeometry(.045,.14,.018),tie);
+ tieMesh.position.set(0,-.10,-.302);g.add(tieMesh);
+ // 頭部作為第一人稱拳套主體。
+ const head=new THREE.Mesh(new THREE.SphereGeometry(1,28,22),skin);
+ head.scale.set(.245,.30,.22);head.position.set(0,.17,-.17);g.add(head);
+ // 頭髮帽沿依人物設定做出不同輪廓。
+ const cap=new THREE.Mesh(new THREE.SphereGeometry(1,22,14),hair);
+ cap.scale.set(.25,p.style==="swoop"?.16:.125,.225);
+ cap.position.set(0,.36,-.16);g.add(cap);
+ if(p.style==="swoop"){
+  const wave=new THREE.Mesh(new THREE.SphereGeometry(1,18,12),hair);
+  wave.scale.set(.18,.095,.13);wave.position.set(.12,.39,-.12);wave.rotation.z=-.35;g.add(wave);
+ }else if(p.style==="side"){
+  const sideHair=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),hair);
+  sideHair.scale.set(.10,.13,.13);sideHair.position.set(-.19,.28,-.12);g.add(sideHair);
+ }else if(p.style==="short"){
+  const sideHair=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),hair);
+  sideHair.scale.set(.10,.08,.13);sideHair.position.set(.17,.29,-.13);g.add(sideHair);
+ }
+ const eyeMat=new THREE.MeshBasicMaterial({color:0x202020});
+ for(const x of [-.085,.085]){
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.022,10,8),eyeMat);
+  eye.position.set(x,.19,-.378);g.add(eye);
+  const brow=new THREE.Mesh(new THREE.BoxGeometry(.065,.014,.012),hair);
+  brow.position.set(x,.235,-.38);g.add(brow);
+ }
+ const nose=new THREE.Mesh(new THREE.SphereGeometry(.026,10,8),skin);
+ nose.scale.set(.8,1,.6);nose.position.set(0,.13,-.394);g.add(nose);
+ const mouth=new THREE.Mesh(new THREE.BoxGeometry(.07,.012,.012),mat(0x874d45));
+ mouth.position.set(0,.075,-.382);g.add(mouth);
+ // 臉頰小圓潤，保持卡通玩具比例。
+ for(const x of [-.15,.15]){
+  const cheek=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),mat(0xe99b91));
+  cheek.position.set(x,.105,-.34);g.add(cheek);
  }
  g.position.set(.58,-.70,-1.20);
  g.renderOrder=1000;
