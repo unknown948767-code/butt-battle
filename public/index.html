@@ -524,6 +524,54 @@ function terrainHeight(x,z){
  return 5*t*t*(3-2*t);
 }
 
+function createArenaFloorMaps(){
+ const size=1024;
+ const canvas=document.createElement("canvas");
+ canvas.width=canvas.height=size;
+ const ctx=canvas.getContext("2d");
+ ctx.fillStyle="#aebbc8";ctx.fillRect(0,0,size,size);
+ let seed=73129;
+ const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<42000;i++){
+  const x=rand()*size,y=rand()*size,r=.35+rand()*1.6,v=105+Math.floor(rand()*85);
+  ctx.fillStyle="rgba("+v+","+Math.min(220,v+18)+","+Math.min(235,v+32)+","+(.08+rand()*.2)+")";
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+ }
+ for(let i=0;i<24;i++){
+  const p=i*size/24;
+  ctx.strokeStyle=i%3===0?"rgba(226,245,255,.23)":"rgba(43,65,98,.13)";
+  ctx.lineWidth=i%3===0?2:1;
+  ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,size);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(0,p);ctx.lineTo(size,p);ctx.stroke();
+ }
+ const color=new THREE.CanvasTexture(canvas);
+ color.wrapS=color.wrapT=THREE.RepeatWrapping;color.repeat.set(12,12);
+ color.colorSpace=THREE.SRGBColorSpace;color.anisotropy=8;
+ const roughCanvas=document.createElement("canvas");
+ roughCanvas.width=roughCanvas.height=size;
+ const rc=roughCanvas.getContext("2d");
+ rc.fillStyle="#d0d0d0";rc.fillRect(0,0,size,size);
+ for(let i=0;i<26000;i++){
+  const v=145+Math.floor(rand()*100);
+  rc.fillStyle="rgb("+v+","+v+","+v+")";
+  rc.fillRect(rand()*size,rand()*size,1+rand()*3,1+rand()*3);
+ }
+ const roughness=new THREE.CanvasTexture(roughCanvas);
+ roughness.wrapS=roughness.wrapT=THREE.RepeatWrapping;roughness.repeat.set(12,12);
+ const bumpCanvas=document.createElement("canvas");
+ bumpCanvas.width=bumpCanvas.height=size;
+ const bc=bumpCanvas.getContext("2d");
+ bc.fillStyle="#808080";bc.fillRect(0,0,size,size);
+ for(let i=0;i<36000;i++){
+  const v=105+Math.floor(rand()*90);
+  bc.fillStyle="rgb("+v+","+v+","+v+")";
+  bc.fillRect(rand()*size,rand()*size,1+rand()*2,1+rand()*2);
+ }
+ const bump=new THREE.CanvasTexture(bumpCanvas);
+ bump.wrapS=bump.wrapT=THREE.RepeatWrapping;bump.repeat.set(12,12);
+ return {color,roughness,bump};
+}
+
 function addArena(){
  // Anime fantasy arena: layered architecture, engraved floor, luminous lanes and crystal monuments.
  const size=120,segments=180;
@@ -534,9 +582,12 @@ function addArena(){
   pos.setZ(i,terrainHeight(x,z));
  }
  geo.computeVertexNormals();
- const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
-  color:0x637f91,roughness:.72,metalness:.22
- }));
+ const floorMaps=createArenaFloorMaps();
+ const groundMat=new THREE.MeshStandardMaterial({
+  color:0xffffff,map:floorMaps.color,roughnessMap:floorMaps.roughness,
+  bumpMap:floorMaps.bump,bumpScale:.055,roughness:.78,metalness:.12
+ });
+ const ground=new THREE.Mesh(geo,groundMat);
  ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 
  const emissive=(color,intensity=1)=>new THREE.MeshStandardMaterial({
@@ -797,20 +848,24 @@ function setup3D(){
  renderer=new THREE.WebGLRenderer({
   canvas:$("view"),antialias:true
  });
- renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2.25));
  renderer.shadowMap.enabled=true;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.18;
  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  renderer.outputColorSpace=THREE.SRGBColorSpace;
 
- scene.add(new THREE.HemisphereLight(0xdde8ff,0x43527a,2.0));
- const fill=new THREE.AmbientLight(0x9b9cff,.55);scene.add(fill);
+ scene.add(new THREE.HemisphereLight(0xeaf2ff,0x354365,2.15));
+ const fill=new THREE.AmbientLight(0x9b9cff,.38);scene.add(fill);
 
  const sun=new THREE.DirectionalLight(0xffd9e8,3.1);
  sun.position.set(-28,42,-18);
  sun.castShadow=true;
- sun.shadow.mapSize.set(2048,2048);
+ sun.shadow.mapSize.set(4096,4096);
+ sun.shadow.bias=-0.00012;
+ sun.shadow.normalBias=.025;
+ sun.shadow.camera.near=1;
+ sun.shadow.camera.far=180;
  sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;
  scene.add(sun);
 
