@@ -774,8 +774,7 @@ document.addEventListener("mousemove",e=>{
  lastPointerX=e.clientX;
  lastPointerY=e.clientY;
  yaw-=dx*.004;
- pitch+=dy*.001;
- pitch=Math.max(-1.15,Math.min(1.15,pitch));
+ // 垂直視角鎖定在水平位置，避免上下晃動。
 });
 
 document.addEventListener("mouseup",e=>{
@@ -881,8 +880,7 @@ $("view").addEventListener("touchmove",e=>{
  for(const t of e.changedTouches){
   if(t.identifier!==touchLookId)continue;
   yaw-=(t.clientX-lastTouchX)*.004;
-  pitch+=(t.clientY-lastTouchY)*.001;
-  pitch=Math.max(-1.15,Math.min(1.15,pitch));
+  // 手機也只允許左右轉向，上下視角固定。
   lastTouchX=t.clientX;
   lastTouchY=t.clientY;
  }
