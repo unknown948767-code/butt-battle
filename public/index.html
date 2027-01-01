@@ -48,6 +48,17 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 .player{background:#354966;padding:8px;border-radius:8px;font-size:13px}
 #status{color:#ffcf70;font-weight:bold}
 .hand-picker{margin:14px 0;padding:12px;background:#172940;border:1px solid #ffffff22;border-radius:12px}
+.hand-preview-hint{font-size:12px;color:#d5e3f1;margin:6px 0 0}
+#presidentPreview{display:none;position:fixed;inset:0;z-index:20000;background:#071322eF;align-items:center;justify-content:center;padding:16px}
+#presidentPreview.open{display:flex}
+#presidentPreviewCard{width:min(520px,100%);background:linear-gradient(160deg,#294866,#14243a);border:1px solid #ffffff44;border-radius:18px;padding:14px;box-shadow:0 18px 60px #0009}
+#presidentPreviewTop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+#presidentPreviewTitle{font-weight:900;color:#ffe0a0}
+#presidentPreviewCanvas{display:block;width:100%;height:min(58vh,440px);min-height:280px;border-radius:12px;background:linear-gradient(#8dcbe7,#d6e6c9 70%,#73955e)}
+#presidentPreviewNote{text-align:center;color:#d8e6f3;font-size:12px;margin:9px 0 0}
+#presidentPreviewClose{background:#ffcf70}
+.hand-preview-button{width:100%;margin-top:8px;background:#456080;color:white}
+@media(max-width:480px){#presidentPreview{padding:8px}#presidentPreviewCard{padding:10px}#presidentPreviewCanvas{height:55vh;min-height:250px}}
 .hand-picker-title{margin:0 0 9px;font-weight:bold;color:#ffe3a3}
 .hand-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .hand-option{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:88px;background:#354966;color:white;border:2px solid transparent;padding:8px 4px}
@@ -103,6 +114,8 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
   <button type="button" class="hand-option" data-hand="putin"><span class="hand-icon">🇷🇺</span><span>普丁</span></button>
  </div>
  <p class="small" id="handChoiceNote">目前選擇：習近平</p>
+ <button type="button" id="previewPresident" class="hand-preview-button">按 Y 或點此檢視總統全身</button>
+ <p class="hand-preview-hint">檢視時會自動旋轉一圈，可以看見正面、側面與背面。</p>
 </div>
 <div class="row"><button id="create">建立房間</button></div>
 <div class="row">
@@ -166,6 +179,13 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 <button id="leave">離開房間</button>
 </section>
 </main>
+<div id="presidentPreview" aria-hidden="true">
+ <div id="presidentPreviewCard">
+  <div id="presidentPreviewTop"><div id="presidentPreviewTitle">總統角色檢視</div><button id="presidentPreviewClose">關閉 (Y)</button></div>
+  <canvas id="presidentPreviewCanvas"></canvas>
+  <p id="presidentPreviewNote">角色正在自動旋轉，完整展示正面、側面與背面。</p>
+ </div>
+</div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
@@ -385,6 +405,91 @@ function box(x,y,z,sx,sy,sz,color){
  scene.add(m);
  return m;
 }
+
+let presidentPreviewRenderer=null,presidentPreviewScene=null,presidentPreviewCamera=null,presidentPreviewModel=null,presidentPreviewFrame=0,presidentPreviewLast=0;
+function buildPresidentPreview(){
+ const people={
+  xi:{skin:0xf0c6a5,hair:0x202020,suit:0x263b58,tie:0xb52f36,style:"side"},
+  trump:{skin:0xf2bd91,hair:0xe7b64d,suit:0x17294b,tie:0xc83232,style:"swoop"},
+  lai:{skin:0xf0c5a5,hair:0x24272b,suit:0x243c59,tie:0x4b83b7,style:"neat"},
+  putin:{skin:0xeac3a5,hair:0xaaa49a,suit:0x303943,tie:0x526b84,style:"short"}
+ };
+ const p=people[selectedHandStyle]||people.xi;
+ const mat=(color)=>new THREE.MeshStandardMaterial({color,roughness:.68});
+ const skin=mat(p.skin),hair=mat(p.hair),suit=mat(p.suit),tie=mat(p.tie),shirt=mat(0xf5f2e9),shoe=mat(0x202630);
+ const model=new THREE.Group();
+ const torso=new THREE.Mesh(new THREE.BoxGeometry(.9,1.05,.48),suit);torso.position.y=1.52;model.add(torso);
+ const shirtFront=new THREE.Mesh(new THREE.BoxGeometry(.27,.88,.025),shirt);shirtFront.position.set(0,1.53,-.253);model.add(shirtFront);
+ const tieFront=new THREE.Mesh(new THREE.BoxGeometry(.105,.57,.035),tie);tieFront.position.set(0,1.52,-.278);model.add(tieFront);
+ const tieTip=new THREE.Mesh(new THREE.ConeGeometry(.075,.16,4),tie);tieTip.position.set(0,1.17,-.278);tieTip.rotation.z=Math.PI;model.add(tieTip);
+ const neck=new THREE.Mesh(new THREE.CylinderGeometry(.13,.14,.2,16),skin);neck.position.y=2.12;model.add(neck);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.39,28,22),skin);head.scale.set(1,1.12,.92);head.position.y=2.48;model.add(head);
+ const hairCap=new THREE.Mesh(new THREE.SphereGeometry(.4,24,16),hair);hairCap.scale.set(1,p.style==="swoop"?.34:.22,.94);hairCap.position.set(0,2.81,0);model.add(hairCap);
+ if(p.style==="swoop"){const wave=new THREE.Mesh(new THREE.SphereGeometry(.23,18,12),hair);wave.scale.set(1,.48,.75);wave.position.set(.2,2.84,-.08);model.add(wave);}
+ if(p.style==="side"){const side=new THREE.Mesh(new THREE.SphereGeometry(.18,16,12),hair);side.scale.set(.8,1,.9);side.position.set(-.32,2.68,0);model.add(side);}
+ const eyeMat=mat(0x202020);
+ for(const x of [-.13,.13]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,12,10),eyeMat);eye.position.set(x,2.51,-.345);model.add(eye);}
+ const nose=new THREE.Mesh(new THREE.SphereGeometry(.045,12,10),skin);nose.position.set(0,2.39,-.37);model.add(nose);
+ const mouth=new THREE.Mesh(new THREE.BoxGeometry(.12,.018,.012),mat(0x874d45));mouth.position.set(0,2.29,-.36);model.add(mouth);
+ for(const side of [-1,1]){
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.66,6,12),suit);arm.position.set(side*.58,1.48,0);arm.rotation.z=side*.08;model.add(arm);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.13,14,12),skin);hand.position.set(side*.59,.99,-.01);model.add(hand);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.17,.65,6,12),suit);leg.position.set(side*.23,.48,0);model.add(leg);
+  const foot=new THREE.Mesh(new THREE.BoxGeometry(.28,.14,.48),shoe);foot.position.set(side*.23,.12,-.08);model.add(foot);
+ }
+ model.position.y=-.05;
+ return model;
+}
+function resizePresidentPreview(){
+ if(!presidentPreviewRenderer)return;
+ const canvas=$("presidentPreviewCanvas"),w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
+ presidentPreviewRenderer.setSize(w,h,false);
+ presidentPreviewCamera.aspect=w/h;presidentPreviewCamera.updateProjectionMatrix();
+}
+function openPresidentPreview(){
+ const overlay=$("presidentPreview");
+ overlay.classList.add("open");overlay.setAttribute("aria-hidden","false");
+ $("presidentPreviewTitle").textContent="總統角色檢視："+({xi:"習近平",trump:"川普",lai:"賴清德",putin:"普丁"}[selectedHandStyle]||"總統");
+ if(!presidentPreviewRenderer){
+  presidentPreviewScene=new THREE.Scene();
+  presidentPreviewScene.background=new THREE.Color(0x9bcfe8);
+  presidentPreviewScene.fog=new THREE.Fog(0x9bcfe8,8,18);
+  presidentPreviewCamera=new THREE.PerspectiveCamera(35,1,.1,30);
+  presidentPreviewCamera.position.set(0,1.65,7.2);presidentPreviewCamera.lookAt(0,1.45,0);
+  presidentPreviewRenderer=new THREE.WebGLRenderer({canvas:$("presidentPreviewCanvas"),antialias:true,alpha:false});
+  presidentPreviewRenderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  presidentPreviewRenderer.outputColorSpace=THREE.SRGBColorSpace;
+  presidentPreviewScene.add(new THREE.HemisphereLight(0xffffff,0x526344,2));
+  const key=new THREE.DirectionalLight(0xfff0d5,2.2);key.position.set(-3,6,5);presidentPreviewScene.add(key);
+  const ground=new THREE.Mesh(new THREE.CircleGeometry(4,48),new THREE.MeshStandardMaterial({color:0x76985d,roughness:1}));
+  ground.rotation.x=-Math.PI/2;ground.position.y=-.08;presidentPreviewScene.add(ground);
+ }
+ if(presidentPreviewModel)presidentPreviewScene.remove(presidentPreviewModel);
+ presidentPreviewModel=buildPresidentPreview();presidentPreviewScene.add(presidentPreviewModel);
+ resizePresidentPreview();
+ cancelAnimationFrame(presidentPreviewFrame);
+ presidentPreviewLast=performance.now();
+ const draw=now=>{
+  if(!$("presidentPreview").classList.contains("open"))return;
+  const dt=Math.min((now-presidentPreviewLast)/1000,.05);presidentPreviewLast=now;
+  if(presidentPreviewModel)presidentPreviewModel.rotation.y+=dt*.85;
+  presidentPreviewRenderer.render(presidentPreviewScene,presidentPreviewCamera);
+  presidentPreviewFrame=requestAnimationFrame(draw);
+ };
+ presidentPreviewFrame=requestAnimationFrame(draw);
+}
+function closePresidentPreview(){
+ $("presidentPreview").classList.remove("open");$("presidentPreview").setAttribute("aria-hidden","true");
+ cancelAnimationFrame(presidentPreviewFrame);
+}
+function togglePresidentPreview(){
+ if(!$("presidentPreview"))return;
+ if($("presidentPreview").classList.contains("open"))closePresidentPreview();else openPresidentPreview();
+}
+$("previewPresident").addEventListener("click",openPresidentPreview);
+$("presidentPreviewClose").addEventListener("click",closePresidentPreview);
+$("presidentPreview").addEventListener("click",e=>{if(e.target===$("presidentPreview"))closePresidentPreview();});
+window.addEventListener("resize",resizePresidentPreview);
 
 function makeHand(){
  const g=new THREE.Group();
@@ -941,6 +1046,8 @@ document.addEventListener("wheel",e=>{
 },{capture:true,passive:false});
 
 document.addEventListener("keydown",e=>{
+ if(e.key.toLowerCase()==="y"&&!e.repeat){e.preventDefault();togglePresidentPreview();return;}
+ if(e.code==="Escape"&&$("presidentPreview").classList.contains("open")){closePresidentPreview();return;}
  if(e.code==="Space"){
   e.preventDefault();
   triggerJump();
