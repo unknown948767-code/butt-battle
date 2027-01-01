@@ -415,6 +415,35 @@ function createCharacter(color,withGlow=true){
  }
 
  // 加強臀部立體感：兩側圓潤的卡通臀型，位於角色背面
+ // Roblox 風格四肢：以肩膀、髖部為旋轉軸，方便做走路擺動。
+ const limbMat=mat(color);
+ const skinMat=mat(0xffd5b5);
+ const rig={arms:[],legs:[],lastX:null,lastZ:null,walk:0,torso:body,shoulders};
+ for(const side of [-1,1]){
+  const armPivot=new THREE.Group();
+  armPivot.position.set(side*.43,1.34,0);
+  const upperArm=new THREE.Mesh(new THREE.CapsuleGeometry(.115,.38,5,10),limbMat);
+  upperArm.position.y=-.25;
+  armPivot.add(upperArm);
+  const handMesh=new THREE.Mesh(new THREE.SphereGeometry(.115,12,10),skinMat);
+  handMesh.position.set(0,-.49,-.015);
+  armPivot.add(handMesh);
+  g.add(armPivot);
+  rig.arms.push(armPivot);
+
+  const legPivot=new THREE.Group();
+  legPivot.position.set(side*.22,.68,0);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.145,.48,5,10),limbMat);
+  leg.position.y=-.29;
+  legPivot.add(leg);
+  const shoe=new THREE.Mesh(new THREE.BoxGeometry(.24,.13,.38),mat(0x34445d));
+  shoe.position.set(0,-.56,-.09);
+  legPivot.add(shoe);
+  g.add(legPivot);
+  rig.legs.push(legPivot);
+ }
+ g.userData.rig=rig;
+
  const hipMat=mat(0xffa0c4);
  for(const x of [-.205,.205]){
   const cheek=new THREE.Mesh(
@@ -930,13 +959,7 @@ function movePlayer(dt){
   const dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*speed;
   const dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*speed;
 
-  // 手機輪盤推動時，角色自動朝移動方向轉身；鏡頭仍可獨立滑動。
-  if(Math.abs(stickX)>.08||Math.abs(stickY)>.08){
-   // 以實際世界座標的移動向量決定角色朝向，不依賴鏡頭角度。
-   playerFacingYaw=Math.atan2(-dx,-dz);
-  }else{
-   playerFacingYaw=yaw;
-  }
+  // Roblox 第一人稱 CameraRelative：角色朝向由鏡頭控制，並在 animate() 平滑跟隨。
 
   const nx=Math.max(-22,Math.min(22,myX+dx));
   const nz=Math.max(-22,Math.min(22,myZ+dz));
@@ -948,7 +971,7 @@ function movePlayer(dt){
  const now=performance.now();
 
  if(now-lastMoveSent>65){
-  socket.emit("move",{x:myX,z:myZ,angle:(Math.abs(stickX)>.08||Math.abs(stickY)>.08)?playerFacingYaw:yaw,jumpY});
+  socket.emit("move",{x:myX,z:myZ,angle:playerFacingYaw,jumpY});
   lastMoveSent=now;
  }
 }
@@ -959,6 +982,13 @@ function animate(){
 
  const dt=Math.min(clock.getDelta(),.05);
  movePlayer(dt);
+
+ // 鏡頭可立即轉動，身體則像 Roblox 第一人稱一樣平滑跟隨鏡頭方向。
+ const yawDelta=Math.atan2(Math.sin(yaw-playerFacingYaw),Math.cos(yaw-playerFacingYaw));
+ playerFacingYaw+=yawDelta*(1-Math.exp(-dt*11));
+
+ const moving=(keys.w||keys.a||keys.s||keys.d||Math.abs(stickX)>.08||Math.abs(stickY)>.08);
+ const walkSpeed=moving?1:0;
 
  let sx=0,sy=0;
 
@@ -977,24 +1007,27 @@ function animate(){
   localCharacter.visible=false;
  }
 
- if(hand&&swingStart){
-  const t=(performance.now()-swingStart)/420;
-  if(t<1){
-   const windup=Math.sin(Math.min(1,t*2)*Math.PI/2);
-   const strike=Math.max(0,Math.sin(Math.max(0,(t-.28)/.72*Math.PI)));
-   const recoil=t>.72?Math.sin((t-.72)/.28*Math.PI):0;
-   hand.rotation.x=-.18+windup*.42-strike*.95+recoil*.12;
-   hand.rotation.y=-.12-strike*.18;
-   hand.position.z=-.85+windup*.12+strike*.42;
-   hand.position.y=-.43+windup*.04+strike*.10;
-   hand.position.x=.48-strike*.07;
-  }else{
-   swingStart=0;
-   hand.rotation.set(-.18,-.12,0);
-   hand.position.set(.48,-.43,-.85);
+ if(hand){
+  const walkT=performance.now()*.012;
+  const bob=moving?Math.sin(walkT)*.035:0;
+  hand.position.set(.42,-.48+bob,-1.05);
+  hand.rotation.set(-.18+(moving?Math.sin(walkT)*.045:0),-.12,0);
+  if(swingStart){
+   const t=(performance.now()-swingStart)/420;
+   if(t<1){
+    const windup=Math.sin(Math.min(1,t*2)*Math.PI/2);
+    const strike=Math.max(0,Math.sin(Math.max(0,(t-.28)/.72*Math.PI)));
+    const recoil=t>.72?Math.sin((t-.72)/.28*Math.PI):0;
+    hand.rotation.x=-.18+windup*.42-strike*.95+recoil*.12;
+    hand.rotation.y=-.12-strike*.18;
+    hand.position.z=-1.05+windup*.12+strike*.42;
+    hand.position.y=-.48+windup*.04+strike*.10+bob;
+    hand.position.x=.42-strike*.07;
+   }else{
+    swingStart=0;
+   }
   }
  }
-
  for(const p of players){
   if(p.id===myId)continue;
 
@@ -1010,8 +1043,29 @@ function animate(){
    scene.add(objects[p.id]);
   }
 
-  objects[p.id].position.set(p.x||0,p.jumpY||0,p.z||0);
-  objects[p.id].rotation.y=p.angle||0;
+  const avatar=objects[p.id];
+  avatar.position.set(p.x||0,p.jumpY||0,p.z||0);
+  const targetYaw=Number.isFinite(p.angle)?p.angle:0;
+  const yawDiff=Math.atan2(Math.sin(targetYaw-avatar.rotation.y),Math.cos(targetYaw-avatar.rotation.y));
+  avatar.rotation.y+=yawDiff*(1-Math.exp(-dt*12));
+
+  const rig=avatar.userData.rig;
+  if(rig){
+   const px=p.x||0,pz=p.z||0;
+   if(rig.lastX!==null){
+    const distance=Math.hypot(px-rig.lastX,pz-rig.lastZ);
+    if(distance>.001)rig.walk+=dt*10;
+   }
+   rig.lastX=px;rig.lastZ=pz;
+   const gait=Math.sin(rig.walk);
+   // 根據每幀位置變化調整步伐；閒置時四肢自然回正。
+   const a=rig.isMoving?.55:0;
+   rig.legs[0].rotation.x=THREE.MathUtils.damp(rig.legs[0].rotation.x,Math.sin(rig.walk)*a,dt,12);
+   rig.legs[1].rotation.x=THREE.MathUtils.damp(rig.legs[1].rotation.x,-Math.sin(rig.walk)*a,dt,12);
+   rig.arms[0].rotation.x=THREE.MathUtils.damp(rig.arms[0].rotation.x,-Math.sin(rig.walk)*a*.72,dt,12);
+   rig.arms[1].rotation.x=THREE.MathUtils.damp(rig.arms[1].rotation.x,Math.sin(rig.walk)*a*.72,dt,12);
+   rig.isMoving=distance>.001;
+  }
  }
 
  for(const id of Object.keys(objects)){
