@@ -1134,7 +1134,7 @@ function blocked(x,z,feetY=jumpY){
  return false;
 }
 
-let velocityX=0,velocityZ=0;
+let velocityX=0,velocityZ=0,moveRunTime=0;
 function movePlayer(dt){
  const previousY=jumpY;
  if(jumpY>0||jumpVelocity>0){
@@ -1154,35 +1154,36 @@ function movePlayer(dt){
   wishZ=-Math.cos(yaw)*f-Math.sin(yaw)*s;
  }
 
- // 平滑 FPS 身法：地面加速有重量感、鬆開方向鍵自然滑停；空中可控但不會無限加速。
+ // 漸進式移動加速：剛起步較慢，持續移動會逐步提速，放開後自然滑停。
  const airborne=jumpY>.03||jumpVelocity>0;
- const speed=Math.hypot(velocityX,velocityZ);
  if(hasInput){
+  moveRunTime=Math.min(2.4,moveRunTime+dt);
+  const ramp=Math.min(1,moveRunTime/2.4);
+  const easedRamp=ramp*ramp*(3-2*ramp);
+  const groundMax=7+7*easedRamp;
   if(airborne){
-   const airAccel=13.5;
+   const airAccel=10.5;
    velocityX+=wishX*airAccel*dt;
    velocityZ+=wishZ*airAccel*dt;
-   const airMax=13.5;
+   const airMax=14;
    const nextSpeed=Math.hypot(velocityX,velocityZ);
-   if(nextSpeed>airMax){
-    velocityX*=airMax/nextSpeed;
-    velocityZ*=airMax/nextSpeed;
-   }
+   if(nextSpeed>airMax){velocityX*=airMax/nextSpeed;velocityZ*=airMax/nextSpeed;}
   }else{
-   const groundMax=9.5;
-   const accel=hasInput?30:0;
    const targetX=wishX*groundMax,targetZ=wishZ*groundMax;
    const dx=targetX-velocityX,dz=targetZ-velocityZ;
-   const delta=Math.hypot(dx,dz),step=accel*dt;
+   const delta=Math.hypot(dx,dz),step=17*dt;
    if(delta>step&&delta>0){velocityX+=dx/delta*step;velocityZ+=dz/delta*step;}
    else{velocityX=targetX;velocityZ=targetZ;}
   }
- }else if(!airborne){
-  const friction=Math.exp(-7.5*dt);
-  velocityX*=friction;velocityZ*=friction;
-  if(Math.hypot(velocityX,velocityZ)<.035){velocityX=0;velocityZ=0;}
  }else{
-  velocityX*=Math.exp(-.12*dt);velocityZ*=Math.exp(-.12*dt);
+  moveRunTime=Math.max(0,moveRunTime-dt*1.8);
+  if(!airborne){
+   const friction=Math.exp(-5.8*dt);
+   velocityX*=friction;velocityZ*=friction;
+   if(Math.hypot(velocityX,velocityZ)<.035){velocityX=0;velocityZ=0;}
+  }else{
+   velocityX*=Math.exp(-.12*dt);velocityZ*=Math.exp(-.12*dt);
+  }
  }
 
  const nx=Math.max(-55,Math.min(55,myX+velocityX*dt));
