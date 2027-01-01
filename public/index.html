@@ -360,61 +360,52 @@ function box(x,y,z,sx,sy,sz,color){
 
 function makeHand(){
  const g=new THREE.Group();
- // 第一人稱改成俐落的競技手套：深藍護腕、藍色掌面與分明手指。
- const glove=new THREE.MeshStandardMaterial({color:0x243b59,roughness:.72,metalness:.04,depthTest:false,depthWrite:false});
- const gloveBlue=new THREE.MeshStandardMaterial({color:0x4d91c9,roughness:.58,metalness:.03,depthTest:false,depthWrite:false});
- const seam=new THREE.MeshBasicMaterial({color:0x9bdcff,depthTest:false,depthWrite:false});
- const skin=new THREE.MeshStandardMaterial({color:0xe7b18e,roughness:.82,depthTest:false,depthWrite:false});
-
- // 前臂與護腕
- const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.43,6,12),glove);
- forearm.rotation.x=-Math.PI/2;
- forearm.position.set(0,-.34,.19);
- g.add(forearm);
- const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.118,.118,.13,16),gloveBlue);
+ // 搞笑香腸拳套：圓潤粉紅色外型，保留手臂揮擊動畫。
+ const pink=new THREE.MeshStandardMaterial({color:0xf28ca5,roughness:.48,metalness:0});
+ const lightPink=new THREE.MeshStandardMaterial({color:0xffb5c5,roughness:.5,metalness:0});
+ const darkPink=new THREE.MeshStandardMaterial({color:0xc95e7b,roughness:.6,metalness:0});
+ const shine=new THREE.MeshBasicMaterial({color:0xffdce4,depthTest:false});
+ 
+ // 短短的前臂與拳套連接處
+ const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.115,.43,6,12),pink);
+ arm.rotation.x=-Math.PI/2;
+ arm.position.set(0,-.34,.2);
+ g.add(arm);
+ const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.16,18),darkPink);
  cuff.rotation.x=Math.PI/2;
- cuff.position.set(0,-.13,.02);
+ cuff.position.set(0,-.12,.015);
  g.add(cuff);
- const cuffLine=new THREE.Mesh(new THREE.TorusGeometry(.112,.012,6,24),seam);
- cuffLine.position.set(0,-.13,-.047);
- g.add(cuffLine);
-
- // 掌心採圓角感的多層球體，避免原本扁平方塊的塑膠手感
- const palm=new THREE.Mesh(new THREE.SphereGeometry(1,20,16),gloveBlue);
- palm.scale.set(.205,.235,.105);
- palm.position.set(0,.035,-.13);
- g.add(palm);
- const palmPad=new THREE.Mesh(new THREE.BoxGeometry(.22,.19,.025),glove);
- palmPad.position.set(0,.025,-.225);
- g.add(palmPad);
-
- // 五指略微分開，指節圓潤，輪廓更清楚
- const lengths=[.205,.255,.265,.235];
- const widths=[.039,.043,.042,.038];
+ 
+ // 大顆圓潤的香腸拳頭
+ const fist=new THREE.Mesh(new THREE.SphereGeometry(1,24,20),pink);
+ fist.scale.set(.245,.31,.22);
+ fist.position.set(0,.105,-.16);
+ g.add(fist);
+ 
+ // 上方幾個圓弧突起，讓它看起來像卡通拳套而不是普通球體
  for(let i=0;i<4;i++){
-  const x=(i-1.5)*.091;
-  const finger=new THREE.Mesh(new THREE.CapsuleGeometry(widths[i],lengths[i],5,10),gloveBlue);
-  finger.position.set(x,.235+lengths[i]*.39,-.135);
-  finger.rotation.z=(1.5-i)*-.045;
-  g.add(finger);
-  const knuckle=new THREE.Mesh(new THREE.SphereGeometry(widths[i]*.92,10,8),glove);
-  knuckle.position.set(x,.205,-.174);
+  const x=(i-1.5)*.105;
+  const knuckle=new THREE.Mesh(new THREE.SphereGeometry(.092,16,12),lightPink);
+  knuckle.scale.set(.88,1.12,.82);
+  knuckle.position.set(x,.315,-.17);
   g.add(knuckle);
  }
- // 拇指向外張開，與掌心自然連接
- const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.047,.17,5,10),gloveBlue);
- thumb.position.set(-.205,.005,-.13);
- thumb.rotation.z=-.78;
+ 
+ // 拇指形狀
+ const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.17,6,12),lightPink);
+ thumb.position.set(-.235,.035,-.12);
+ thumb.rotation.z=-.92;
  g.add(thumb);
- const thumbTip=new THREE.Mesh(new THREE.SphereGeometry(.047,10,8),gloveBlue);
- thumbTip.position.set(-.27,.075,-.13);
- g.add(thumbTip);
-
- // 手背中央的小型識別線條
- const mark=new THREE.Mesh(new THREE.BoxGeometry(.075,.018,.012),seam);
- mark.position.set(0,.075,-.231);
- g.add(mark);
-
+ 
+ // 香腸表面的高光與兩端裝飾線
+ const glint=new THREE.Mesh(new THREE.SphereGeometry(.055,12,8),shine);
+ glint.scale.set(1.5,.55,.3);
+ glint.position.set(-.09,.22,-.355);
+ g.add(glint);
+ const seam=new THREE.Mesh(new THREE.TorusGeometry(.105,.012,6,20),darkPink);
+ seam.position.set(0,-.17,-.15);
+ g.add(seam);
+ 
  g.position.set(.58,-.70,-1.20);
  g.renderOrder=1000;
  g.traverse(o=>{if(o.isMesh){o.renderOrder=1000;o.frustumCulled=false;}});
