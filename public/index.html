@@ -773,7 +773,7 @@ document.addEventListener("mousemove",e=>{
  const dy=e.clientY-lastPointerY;
  lastPointerX=e.clientX;
  lastPointerY=e.clientY;
- yaw-=dx*.004;
+ yaw-=dx*.012;
  // 垂直視角鎖定在水平位置，避免上下晃動。
 });
 
@@ -879,7 +879,7 @@ $("view").addEventListener("touchmove",e=>{
  if(touchLookId===null)return;
  for(const t of e.changedTouches){
   if(t.identifier!==touchLookId)continue;
-  yaw-=(t.clientX-lastTouchX)*.004;
+  yaw-=(t.clientX-lastTouchX)*.012;
   // 手機也只允許左右轉向，上下視角固定。
   lastTouchX=t.clientX;
   lastTouchY=t.clientY;
@@ -962,26 +962,39 @@ function movePlayer(dt){
   wishZ=-Math.cos(yaw)*f-Math.sin(yaw)*s;
  }
 
- // 地面加速與空中控制；跳躍時斜向修正可逐步累積額外速度。
+ // 霓虹風格高速身法：地面有速度上限，空中不設速度上限。
+ // 空中持續轉向可累積速度，斜向輸入時額外增加加速度。
  const airborne=jumpY>.03||jumpVelocity>0;
  if(hasInput){
-  const accel=airborne?5.2:24;
-  velocityX+=(wishX*6-velocityX)*Math.min(1,accel*dt);
-  velocityZ+=(wishZ*6-velocityZ)*Math.min(1,accel*dt);
-  if(airborne&&Math.abs(s)>.18&&Math.abs(f)>.18){
-   const strafeBoost=1.8*dt;
-   velocityX+=wishX*strafeBoost;
-   velocityZ+=wishZ*strafeBoost;
+  if(airborne){
+   const airAccel=8.5;
+   velocityX+=wishX*airAccel*dt;
+   velocityZ+=wishZ*airAccel*dt;
+   if(Math.abs(s)>.18&&Math.abs(f)>.18){
+    const strafeBoost=7.5*dt;
+    velocityX+=wishX*strafeBoost;
+    velocityZ+=wishZ*strafeBoost;
+   }
+  }else{
+   const groundAccel=24;
+   velocityX+=(wishX*6-velocityX)*Math.min(1,groundAccel*dt);
+   velocityZ+=(wishZ*6-velocityZ)*Math.min(1,groundAccel*dt);
   }
  }else if(!airborne){
   const friction=Math.exp(-12*dt);
   velocityX*=friction;velocityZ*=friction;
  }else{
-  velocityX*=Math.exp(-.35*dt);velocityZ*=Math.exp(-.35*dt);
+  velocityX*=Math.exp(-.12*dt);velocityZ*=Math.exp(-.12*dt);
  }
- const maxSpeed=airborne?10.5:6;
- const speedNow=Math.hypot(velocityX,velocityZ);
- if(speedNow>maxSpeed){velocityX*=maxSpeed/speedNow;velocityZ*=maxSpeed/speedNow;}
+ // 只限制地面速度；在空中保留所有累積速度。
+ if(!airborne){
+  const maxGroundSpeed=6;
+  const speedNow=Math.hypot(velocityX,velocityZ);
+  if(speedNow>maxGroundSpeed){
+   velocityX*=maxGroundSpeed/speedNow;
+   velocityZ*=maxGroundSpeed/speedNow;
+  }
+ }
 
  const nx=Math.max(-22,Math.min(22,myX+velocityX*dt));
  const nz=Math.max(-22,Math.min(22,myZ+velocityZ*dt));
