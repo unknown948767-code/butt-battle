@@ -142,7 +142,7 @@ const $=id=>document.getElementById(id);
 let roomCode=null,myId=null,players=[],phase="waiting";
 let myX=0,myZ=0,yaw=0,pitch=0,playerFacingYaw=0;
 let stickX=0,stickY=0,touchLookId=null,lastTouchX=0,lastTouchY=0;
-let scene,camera,renderer,hand,skyDome;
+let scene,camera,renderer,hand,skyDome,localCharacter;
 let objects={};
 let lastHit=0,lastMoveSent=0,swingStart=0;
 let shakeUntil=0,shakePower=0;
@@ -378,7 +378,7 @@ function makeHand(){
  return g;
 }
 
-function createCharacter(color){
+function createCharacter(color,withGlow=true){
  const g=new THREE.Group();
 
  // 圓潤的卡通身體與肩膀
@@ -420,40 +420,43 @@ function createCharacter(color){
   g.add(cheek);
  }
 
- // 對手整體外發光輪廓：用背面放大的半透明外殼形成描邊
- const glowMat=new THREE.MeshBasicMaterial({
-  color:0xffe600,transparent:true,opacity:.98,
-  side:THREE.BackSide,depthWrite:false,depthTest:false
- });
- const bodyGlow=new THREE.Mesh(
-  new THREE.CapsuleGeometry(.43,.82,6,14),glowMat
- );
- bodyGlow.position.y=1.02;
- bodyGlow.scale.set(1.13,1.08,1.13);
- bodyGlow.renderOrder=20;
- g.add(bodyGlow);
-
- const headGlow=new THREE.Mesh(
-  new THREE.SphereGeometry(.34,18,14),
-  glowMat.clone()
- );
- headGlow.position.y=1.78;
- headGlow.scale.setScalar(1.12);
- headGlow.renderOrder=21;
- g.add(headGlow);
-
- const hipGlowMat=glowMat.clone();
- hipGlowMat.opacity=.9;
- for(const x of [-.205,.205]){
-  const halo=new THREE.Mesh(
-   new THREE.SphereGeometry(.32,18,14),hipGlowMat
+ if(withGlow){
+  // 對手整體外發光輪廓：用背面放大的半透明外殼形成描邊
+  const glowMat=new THREE.MeshBasicMaterial({
+   color:0xffe600,transparent:true,opacity:.98,
+   side:THREE.BackSide,depthWrite:false,depthTest:false
+  });
+  const bodyGlow=new THREE.Mesh(
+   new THREE.CapsuleGeometry(.43,.82,6,14),glowMat
   );
-  halo.scale.set(1.15,1.18,.95);
-  halo.position.set(x,.78,.285);
-  halo.renderOrder=22;
-  g.add(halo);
+  bodyGlow.position.y=1.02;
+  bodyGlow.scale.set(1.13,1.08,1.13);
+  bodyGlow.renderOrder=20;
+  g.add(bodyGlow);
+ 
+  const headGlow=new THREE.Mesh(
+   new THREE.SphereGeometry(.34,18,14),
+   glowMat.clone()
+  );
+  headGlow.position.y=1.78;
+  headGlow.scale.setScalar(1.12);
+  headGlow.renderOrder=21;
+  g.add(headGlow);
+ 
+  const hipGlowMat=glowMat.clone();
+  hipGlowMat.opacity=.9;
+  for(const x of [-.205,.205]){
+   const halo=new THREE.Mesh(
+    new THREE.SphereGeometry(.32,18,14),hipGlowMat
+   );
+   halo.scale.set(1.15,1.18,.95);
+   halo.position.set(x,.78,.285);
+   halo.renderOrder=22;
+   g.add(halo);
+  }
+ 
+ 
  }
-
  return g;
 }
 
@@ -663,7 +666,7 @@ function setup3D(){
 
  camera=new THREE.PerspectiveCamera(75,1,.1,120);
  camera.rotation.order="YXZ";
- camera.position.set(0,1.65,0);
+ camera.position.set(0,3.0,4.4);
  skyDome=createAnimeSky();
 
  renderer=new THREE.WebGLRenderer({
@@ -683,6 +686,8 @@ function setup3D(){
  scene.add(sun);
 
  addArena();
+ localCharacter=createCharacter(0x5d9ce8,false);
+ scene.add(localCharacter);
  hand=makeHand();
 
  resize();
@@ -708,7 +713,7 @@ function attack(){
  swingStart=performance.now();
 
  if(phase==="playing"){
-  socket.emit("hit",{angle:yaw});
+  socket.emit("hit",{angle:playerFacingYaw});
  }
 }
 
@@ -944,9 +949,20 @@ function animate(){
   sy=(Math.random()-.5)*shakePower;
  }
 
- camera.position.set(myX+sx,1.65+sy,myZ);
+ // 第三人稱跟隨視角：鏡頭位於角色後方，自己能看到角色轉身。
+ const followDistance=4.4;
+ const targetY=1.2-Math.sin(pitch)*3.0;
+ camera.position.set(
+  myX+Math.sin(yaw)*followDistance+sx,
+  2.8+sy,
+  myZ+Math.cos(yaw)*followDistance
+ );
+ camera.lookAt(myX,targetY,myZ);
  if(skyDome)skyDome.position.copy(camera.position);
- camera.rotation.set(pitch,yaw,0,"YXZ");
+ if(localCharacter){
+  localCharacter.position.set(myX,0,myZ);
+  localCharacter.rotation.y=playerFacingYaw;
+ }
 
  if(hand&&swingStart){
   const t=(performance.now()-swingStart)/420;
