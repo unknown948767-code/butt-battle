@@ -976,7 +976,16 @@ document.addEventListener("wheel",e=>{
 },{capture:true,passive:false});
 
 document.addEventListener("keydown",e=>{
- if(e.key.toLowerCase()==="y"&&!e.repeat&&$("arena").style.display==="block"){e.preventDefault();inspectHand();return;}
+ const pressedKey=e.key.toLowerCase();
+ if(pressedKey==="f"&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+  const tag=(e.target&&e.target.tagName||"").toLowerCase();
+  if(tag!=="input"&&tag!=="textarea"&&tag!=="select"&&!e.target?.isContentEditable){
+   e.preventDefault();
+   if(isGameFullscreen())exitGameFullscreen();else enterGameFullscreen();
+   return;
+  }
+ }
+ if(pressedKey==="y"&&!e.repeat&&$("arena").style.display==="block"){e.preventDefault();inspectHand();return;}
 
  if(e.code==="Space"){
   e.preventDefault();
