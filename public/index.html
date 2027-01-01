@@ -360,36 +360,60 @@ function box(x,y,z,sx,sy,sz,color){
 
 function makeHand(){
  const g=new THREE.Group();
- const skin=new THREE.MeshBasicMaterial({color:0xffbd91,depthTest:false,depthWrite:false});
+ // 第一人稱改成俐落的競技手套：深藍護腕、藍色掌面與分明手指。
+ const glove=new THREE.MeshStandardMaterial({color:0x243b59,roughness:.72,metalness:.04,depthTest:false,depthWrite:false});
+ const gloveBlue=new THREE.MeshStandardMaterial({color:0x4d91c9,roughness:.58,metalness:.03,depthTest:false,depthWrite:false});
+ const seam=new THREE.MeshBasicMaterial({color:0x9bdcff,depthTest:false,depthWrite:false});
+ const skin=new THREE.MeshStandardMaterial({color:0xe7b18e,roughness:.82,depthTest:false,depthWrite:false});
 
- const arm=new THREE.Mesh(
-  new THREE.CapsuleGeometry(.105,.48,6,12),skin
- );
- arm.rotation.x=-Math.PI/2;
- arm.position.set(0,-.3,.2);
- g.add(arm);
+ // 前臂與護腕
+ const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.43,6,12),glove);
+ forearm.rotation.x=-Math.PI/2;
+ forearm.position.set(0,-.34,.19);
+ g.add(forearm);
+ const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.118,.118,.13,16),gloveBlue);
+ cuff.rotation.x=Math.PI/2;
+ cuff.position.set(0,-.13,.02);
+ g.add(cuff);
+ const cuffLine=new THREE.Mesh(new THREE.TorusGeometry(.112,.012,6,24),seam);
+ cuffLine.position.set(0,-.13,-.047);
+ g.add(cuffLine);
 
- const palm=new THREE.Mesh(
-  new THREE.BoxGeometry(.34,.38,.105),skin
- );
- palm.position.set(0,.02,-.12);
+ // 掌心採圓角感的多層球體，避免原本扁平方塊的塑膠手感
+ const palm=new THREE.Mesh(new THREE.SphereGeometry(1,20,16),gloveBlue);
+ palm.scale.set(.205,.235,.105);
+ palm.position.set(0,.035,-.13);
  g.add(palm);
+ const palmPad=new THREE.Mesh(new THREE.BoxGeometry(.22,.19,.025),glove);
+ palmPad.position.set(0,.025,-.225);
+ g.add(palmPad);
 
- [.25,.32,.35,.31,.23].forEach((len,i)=>{
-  const f=new THREE.Mesh(
-   new THREE.CapsuleGeometry(.035,len,5,10),skin
-  );
-  f.position.set((i-2)*.065,.22+len*.4,-.13);
-  f.rotation.z=(i-2)*-.055;
-  g.add(f);
- });
+ // 五指略微分開，指節圓潤，輪廓更清楚
+ const lengths=[.205,.255,.265,.235];
+ const widths=[.039,.043,.042,.038];
+ for(let i=0;i<4;i++){
+  const x=(i-1.5)*.091;
+  const finger=new THREE.Mesh(new THREE.CapsuleGeometry(widths[i],lengths[i],5,10),gloveBlue);
+  finger.position.set(x,.235+lengths[i]*.39,-.135);
+  finger.rotation.z=(1.5-i)*-.045;
+  g.add(finger);
+  const knuckle=new THREE.Mesh(new THREE.SphereGeometry(widths[i]*.92,10,8),glove);
+  knuckle.position.set(x,.205,-.174);
+  g.add(knuckle);
+ }
+ // 拇指向外張開，與掌心自然連接
+ const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.047,.17,5,10),gloveBlue);
+ thumb.position.set(-.205,.005,-.13);
+ thumb.rotation.z=-.78;
+ g.add(thumb);
+ const thumbTip=new THREE.Mesh(new THREE.SphereGeometry(.047,10,8),gloveBlue);
+ thumbTip.position.set(-.27,.075,-.13);
+ g.add(thumbTip);
 
- const th=new THREE.Mesh(
-  new THREE.CapsuleGeometry(.045,.2,5,10),skin
- );
- th.position.set(-.22,-.015,-.12);
- th.rotation.z=-.85;
- g.add(th);
+ // 手背中央的小型識別線條
+ const mark=new THREE.Mesh(new THREE.BoxGeometry(.075,.018,.012),seam);
+ mark.position.set(0,.075,-.231);
+ g.add(mark);
 
  g.position.set(.58,-.70,-1.20);
  g.renderOrder=1000;
@@ -400,7 +424,6 @@ function makeHand(){
  camera.add(g);
  return g;
 }
-
 function createCharacter(color,withGlow=true){
  const g=new THREE.Group();
 
