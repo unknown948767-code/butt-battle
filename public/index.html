@@ -770,14 +770,14 @@ $("view").addEventListener("mousedown",e=>{
 document.addEventListener("mousemove",e=>{
  // 全螢幕鎖定滑鼠時使用相對位移，游標固定在畫面中央且不會撞到螢幕邊緣。
  if(document.pointerLockElement===$("view")){
-  yaw-=(e.movementX||0)*.012;
+  yaw-=(e.movementX||0)*.006;
   return;
  }
  if(!rotatingView)return;
  const dx=e.clientX-lastPointerX;
  lastPointerX=e.clientX;
  lastPointerY=e.clientY;
- yaw-=dx*.012;
+ yaw-=dx*.006;
  // 垂直視角鎖定在水平位置，避免上下晃動。
 });
 
@@ -908,8 +908,16 @@ function endTouchLook(e){
 $("view").addEventListener("touchend",endTouchLook,{passive:true});
 $("view").addEventListener("touchcancel",endTouchLook,{passive:true});
 
+let jumpBufferUntil=0;
 function triggerJump(){
- if(jumpY<=0.001||Math.abs(jumpY-1.5)<.01)jumpVelocity=8.8;
+ const grounded=jumpY<=0.001||Math.abs(jumpY-1.5)<.01;
+ if(grounded){
+  jumpVelocity=8.8;
+  jumpBufferUntil=0;
+ }else{
+  // 提前輸入跳躍：落地前短時間內按下，著地瞬間自動接續跳。
+  jumpBufferUntil=performance.now()+260;
+ }
 }
 
 // 隱藏操作：在遊戲區域內向下滾動滑鼠滾輪即可跳躍。
@@ -1040,6 +1048,13 @@ function movePlayer(dt){
    }
   }
   if(!landedOnBox&&jumpY<=0){jumpY=0;jumpVelocity=0;}
+  // 地面或箱頂落地時，若有預輸入跳躍就立刻起跳，避免落地僵直。
+  if(jumpY===0||landedOnBox){
+   if(performance.now()<=jumpBufferUntil){
+    jumpVelocity=8.8;
+    jumpBufferUntil=0;
+   }
+  }
  }
 
  const now=performance.now();
