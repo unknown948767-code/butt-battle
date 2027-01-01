@@ -133,6 +133,26 @@ io.on("connection", socket => {
     }, 3000);
   });
 
+  socket.on("returnToWaiting", () => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.phase !== "finished") return;
+
+    clearTimeout(room.timer);
+    room.timer = null;
+    room.phase = "waiting";
+    room.endsAt = null;
+
+    for (const p of room.players.values()) {
+      p.score = 0;
+      p.hitsTaken = 0;
+      p.combo = 0;
+      p.lastHit = 0;
+      p.lastSpecialHit = 0;
+    }
+
+    sendState(room);
+  });
+
   socket.on("move", ({ x, z, angle, jumpY = 0 } = {}) => {
     const room = rooms.get(socket.data.roomCode);
     const p = room?.players.get(socket.id);
