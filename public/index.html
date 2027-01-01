@@ -769,29 +769,39 @@ function resize(){
  camera.updateProjectionMatrix();
 }
 
-function attack(){
+function attack(type="normal"){
  const now=Date.now();
- if(now-lastHit<500)return;
-
- lastHit=now;
+ const special=type==="special";
+ const cooldown=special?1800:500;
+ if(special){
+  if(now-lastSpecialHit<cooldown)return;
+  lastSpecialHit=now;
+ }else{
+  if(now-lastHit<cooldown)return;
+  lastHit=now;
+ }
  swingStart=performance.now();
+ specialSwing=special;
 
  if(phase==="playing"){
-  socket.emit("hit",{angle:playerFacingYaw});
+  socket.emit("hit",{angle:playerFacingYaw,type:special?"special":"normal"});
+  if(special){
+   $("status").textContent="⚡ 特殊攻擊！";
+   sound(180,.12,"sawtooth");
+   sound(420,.16,"triangle");
+  }
  }
 }
 
-let rotatingView=false,lastPointerX=0,lastPointerY=0;
+let rotatingView=false,lastPointerX=0,lastPointerY=0;\nlet lastSpecialHit=0,specialSwing=false;
 
 $("view").addEventListener("mousedown",e=>{
  if(e.button===0){
   e.preventDefault();
-  attack();
+  attack("normal");
  }else if(e.button===2){
   e.preventDefault();
-  rotatingView=true;
-  lastPointerX=e.clientX;
-  lastPointerY=e.clientY;
+  attack("special");
  }
 });
 
