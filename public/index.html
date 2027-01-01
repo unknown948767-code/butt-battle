@@ -318,9 +318,7 @@ socket.on("state",s=>{
   $("status").textContent="準備！比賽即將開始！";
  }
 
- if(trainingMode){
-  hitTrainingBots(aerial,special);
- }else if(phase==="playing"){
+ if(phase==="playing"){
   window.currentCountdownEndsAt=null;
   $("status").textContent="🔥 比賽進行中！";
   window.currentEndsAt=s.endsAt||null;
@@ -848,7 +846,11 @@ function attack(type="normal"){
  }
  swingStart=performance.now();
  specialSwing=special;
- if(phase==="playing"){
+ if(trainingMode){
+  hitTrainingBots(aerial,special);
+  if(aerial){shakeUntil=performance.now()+240;shakePower=.055;sound(95,.22,"sawtooth");sound(620,.18,"sine");}
+  else if(special){sound(180,.12,"sawtooth");sound(420,.16,"triangle");}
+ }else if(phase==="playing"){
   socket.emit("hit",{angle:playerFacingYaw,type:attackType});
   if(aerial){
    $("status").textContent="💥 騰空爆擊！";
