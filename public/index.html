@@ -917,6 +917,7 @@ function movePlayer(dt){
   if(Math.abs(stickX)>.08||Math.abs(stickY)>.08){
    // 以實際世界座標的移動向量決定角色朝向，不依賴鏡頭角度。
    playerFacingYaw=Math.atan2(-dx,-dz);
+   yaw=playerFacingYaw;
   }else{
    playerFacingYaw=yaw;
   }
@@ -950,32 +951,30 @@ function animate(){
   sy=(Math.random()-.5)*shakePower;
  }
 
- // 第三人稱跟隨視角：鏡頭位於角色後方，自己能看到角色轉身。
- const followDistance=4.4;
- const targetY=1.2-Math.sin(pitch)*3.0;
- camera.position.set(
-  myX+Math.sin(yaw)*followDistance+sx,
-  2.8+sy,
-  myZ+Math.cos(yaw)*followDistance
- );
- camera.lookAt(myX,targetY,myZ);
+ // 第一人稱：鏡頭固定在玩家眼睛高度，角色本體不顯示。
+ camera.position.set(myX+sx,1.62+sy,myZ);
+ camera.rotation.set(pitch,yaw,0,"YXZ");
  if(skyDome)skyDome.position.copy(camera.position);
  if(localCharacter){
   localCharacter.position.set(myX,0,myZ);
   localCharacter.rotation.y=playerFacingYaw;
+  localCharacter.visible=false;
  }
 
  if(hand&&swingStart){
   const t=(performance.now()-swingStart)/420;
-
   if(t<1){
-   const p=Math.sin(t*Math.PI);
-   hand.rotation.x=-.18-p*1.05;
-   hand.position.z=-.85+p*.3;
-   hand.position.y=-.43+p*.12;
+   const windup=Math.sin(Math.min(1,t*2)*Math.PI/2);
+   const strike=Math.max(0,Math.sin(Math.max(0,(t-.28)/.72*Math.PI)));
+   const recoil=t>.72?Math.sin((t-.72)/.28*Math.PI):0;
+   hand.rotation.x=-.18+windup*.42-strike*.95+recoil*.12;
+   hand.rotation.y=-.12-strike*.18;
+   hand.position.z=-.85+windup*.12+strike*.42;
+   hand.position.y=-.43+windup*.04+strike*.10;
+   hand.position.x=.48-strike*.07;
   }else{
    swingStart=0;
-   hand.rotation.x=-.18;
+   hand.rotation.set(-.18,-.12,0);
    hand.position.set(.48,-.43,-.85);
   }
  }
