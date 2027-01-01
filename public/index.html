@@ -373,12 +373,12 @@ function makeHand(){
  th.rotation.z=-.85;
  g.add(th);
 
- g.position.set(.42,-.48,-1.05);
+ g.position.set(.58,-.70,-1.20);
  g.renderOrder=1000;
  g.traverse(o=>{if(o.isMesh){o.renderOrder=1000;o.frustumCulled=false;}});
  g.rotation.x=-.18;
  g.rotation.y=-.12;
- g.scale.setScalar(1.7);
+ g.scale.setScalar(1.05);
  camera.add(g);
  return g;
 }
@@ -774,7 +774,7 @@ document.addEventListener("mousemove",e=>{
  lastPointerX=e.clientX;
  lastPointerY=e.clientY;
  yaw-=dx*.004;
- pitch+=dy*.00065;
+ pitch+=dy*.001;
  pitch=Math.max(-1.15,Math.min(1.15,pitch));
 });
 
@@ -881,7 +881,7 @@ $("view").addEventListener("touchmove",e=>{
  for(const t of e.changedTouches){
   if(t.identifier!==touchLookId)continue;
   yaw-=(t.clientX-lastTouchX)*.004;
-  pitch+=(t.clientY-lastTouchY)*.00065;
+  pitch+=(t.clientY-lastTouchY)*.001;
   pitch=Math.max(-1.15,Math.min(1.15,pitch));
   lastTouchX=t.clientX;
   lastTouchY=t.clientY;
@@ -1010,7 +1010,7 @@ function animate(){
  if(hand){
   const walkT=performance.now()*.012;
   const bob=moving?Math.sin(walkT)*.035:0;
-  hand.position.set(.42,-.48+bob,-1.05);
+  hand.position.set(.58,-.70+bob,-1.20);
   hand.rotation.set(-.18+(moving?Math.sin(walkT)*.045:0),-.12,0);
   if(swingStart){
    const t=(performance.now()-swingStart)/420;
@@ -1020,9 +1020,9 @@ function animate(){
     const recoil=t>.72?Math.sin((t-.72)/.28*Math.PI):0;
     hand.rotation.x=-.18+windup*.42-strike*.95+recoil*.12;
     hand.rotation.y=-.12-strike*.18;
-    hand.position.z=-1.05+windup*.12+strike*.42;
-    hand.position.y=-.48+windup*.04+strike*.10+bob;
-    hand.position.x=.42-strike*.07;
+    hand.position.z=-1.20+windup*.12+strike*.42;
+    hand.position.y=-.70+windup*.04+strike*.10+bob;
+    hand.position.x=.58-strike*.07;
    }else{
     swingStart=0;
    }
