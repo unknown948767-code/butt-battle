@@ -146,6 +146,7 @@ let stickX=0,stickY=0,touchLookId=null,lastTouchX=0,lastTouchY=0;
 let scene,camera,renderer,hand,skyDome,localCharacter;
 let objects={};
 let lastHit=0,lastMoveSent=0,swingStart=0;
+let jumpY=0,jumpVelocity=0;
 let shakeUntil=0,shakePower=0;
 let myHits=0,myTaken=0,myCombo=0;
 let toastUntil=0,audioCtx=null;
@@ -285,6 +286,7 @@ socket.on("playerMoved",p=>{
   q.x=p.x;
   q.z=p.z;
   q.angle=p.angle;
+  q.jumpY=p.jumpY||0;
  }
 });
 
@@ -340,7 +342,7 @@ function box(x,y,z,sx,sy,sz,color){
 
 function makeHand(){
  const g=new THREE.Group();
- const skin=mat(0xffbd91);
+ const skin=new THREE.MeshBasicMaterial({color:0xffbd91,depthTest:false,depthWrite:false});
 
  const arm=new THREE.Mesh(
   new THREE.CapsuleGeometry(.105,.48,6,12),skin
@@ -371,7 +373,9 @@ function makeHand(){
  th.rotation.z=-.85;
  g.add(th);
 
- g.position.set(.48,-.43,-.85);
+ g.position.set(.42,-.48,-1.05);
+ g.renderOrder=1000;
+ g.traverse(o=>{if(o.isMesh){o.renderOrder=1000;o.frustumCulled=false;}});
  g.rotation.x=-.18;
  g.rotation.y=-.12;
  g.scale.setScalar(1.7);
@@ -861,6 +865,11 @@ $("view").addEventListener("touchend",endTouchLook,{passive:true});
 $("view").addEventListener("touchcancel",endTouchLook,{passive:true});
 
 document.addEventListener("keydown",e=>{
+ if(e.code==="Space"){
+  e.preventDefault();
+  if(jumpY<=0.001){jumpVelocity=6.5;}
+  return;
+ }
  const k=e.key.toLowerCase();
  if(k in keys){
   e.preventDefault();
@@ -869,6 +878,7 @@ document.addEventListener("keydown",e=>{
 });
 
 document.addEventListener("keyup",e=>{
+ if(e.code==="Space"){e.preventDefault();return;}
  const k=e.key.toLowerCase();
  if(k in keys)setKey(k,false);
 });
@@ -904,6 +914,11 @@ function blocked(x,z){
 }
 
 function movePlayer(dt){
+ if(jumpY>0||jumpVelocity>0){
+  jumpVelocity-=18*dt;
+  jumpY+=jumpVelocity*dt;
+  if(jumpY<0){jumpY=0;jumpVelocity=0;}
+ }
  let f=(keys.w?1:0)-(keys.s?1:0)-stickY;
  let s=(keys.d?1:0)-(keys.a?1:0)+stickX;
 
@@ -933,7 +948,7 @@ function movePlayer(dt){
  const now=performance.now();
 
  if(now-lastMoveSent>65){
-  socket.emit("move",{x:myX,z:myZ,angle:(Math.abs(stickX)>.08||Math.abs(stickY)>.08)?playerFacingYaw:yaw});
+  socket.emit("move",{x:myX,z:myZ,angle:(Math.abs(stickX)>.08||Math.abs(stickY)>.08)?playerFacingYaw:yaw,jumpY});
   lastMoveSent=now;
  }
 }
@@ -953,7 +968,7 @@ function animate(){
  }
 
  // 第一人稱：鏡頭固定在玩家眼睛高度，角色本體不顯示。
- camera.position.set(myX+sx,1.62+sy,myZ);
+ camera.position.set(myX+sx,1.62+jumpY+sy,myZ);
  camera.rotation.set(pitch,yaw,0,"YXZ");
  if(skyDome)skyDome.position.copy(camera.position);
  if(localCharacter){
@@ -995,7 +1010,7 @@ function animate(){
    scene.add(objects[p.id]);
   }
 
-  objects[p.id].position.set(p.x||0,0,p.z||0);
+  objects[p.id].position.set(p.x||0,p.jumpY||0,p.z||0);
   objects[p.id].rotation.y=p.angle||0;
  }
 
