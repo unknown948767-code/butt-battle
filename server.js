@@ -160,11 +160,13 @@ io.on("connection", socket => {
 
     if (!attacker || room.phase !== "playing") return;
     if (!Number.isFinite(angle)) return;
-    if (!["normal", "special"].includes(type)) return;
+    if (!["normal", "special", "aerial"].includes(type)) return;
 
     const now = Date.now();
-    const special = type === "special";
-    const cooldown = special ? 1800 : 500;
+    const special = type !== "normal";
+    const aerial = type === "aerial";
+    if (aerial && (attacker.jumpY || 0) < 0.65) return;
+    const cooldown = aerial ? 3200 : (special ? 1800 : 500);
     const lastUsed = special ? (attacker.lastSpecialHit || 0) : attacker.lastHit;
     if (now - lastUsed < cooldown) return;
 
@@ -176,7 +178,7 @@ io.on("connection", socket => {
     const fz = -Math.cos(angle);
 
     let target = null;
-    let closest = special ? 5.0 : 3.5;
+    let closest = aerial ? 6.2 : (special ? 5.0 : 3.5);
 
     for (const other of room.players.values()) {
       if (other.id === attacker.id) continue;
@@ -191,7 +193,7 @@ io.on("connection", socket => {
 
       const aimDot = (dx * fx + dz * fz) / distance;
 
-      if (aimDot < 0.48) continue;
+      if (aimDot < (aerial ? 0.28 : 0.48)) continue;
 
       const rearX = -Math.sin(other.angle);
       const rearZ = Math.cos(other.angle);
@@ -217,8 +219,8 @@ io.on("connection", socket => {
       const dz = target.z - attacker.z;
       const len = Math.hypot(dx, dz) || 1;
 
-      target.x = Math.max(-54, Math.min(54, target.x + dx / len * (special ? 1.6 : 0.75)));
-      target.z = Math.max(-54, Math.min(54, target.z + dz / len * (special ? 1.6 : 0.75)));
+      target.x = Math.max(-54, Math.min(54, target.x + dx / len * (aerial ? 2.8 : (special ? 1.6 : 0.75))));
+      target.z = Math.max(-54, Math.min(54, target.z + dz / len * (aerial ? 2.8 : (special ? 1.6 : 0.75))));
 
       io.to(room.code).emit("hitEffect", {
         attacker: attacker.id,
