@@ -132,22 +132,24 @@ io.on("connection", socket => {
     }, 3000);
   });
 
-  socket.on("move", ({ x, z, angle } = {}) => {
+  socket.on("move", ({ x, z, angle, jumpY = 0 } = {}) => {
     const room = rooms.get(socket.data.roomCode);
     const p = room?.players.get(socket.id);
 
     if (!p || !["waiting", "playing"].includes(room.phase)) return;
-    if (![x, z, angle].every(Number.isFinite)) return;
+    if (![x, z, angle, jumpY].every(Number.isFinite)) return;
 
     p.x = Math.max(-22, Math.min(22, x));
     p.z = Math.max(-22, Math.min(22, z));
     p.angle = angle;
+    p.jumpY = Math.max(0, Math.min(2.5, jumpY));
 
     socket.to(room.code).emit("playerMoved", {
       id: socket.id,
       x: p.x,
       z: p.z,
-      angle: p.angle
+      angle: p.angle,
+      jumpY: p.jumpY
     });
   });
 
