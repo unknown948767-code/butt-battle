@@ -393,7 +393,7 @@ function inspectHand(){
  if(!hand)return;
  handInspectStart=performance.now();
 }
-$("inGamePresidentPreview").addEventListener("click",spinHandOnce);
+$("inGamePresidentPreview").addEventListener("click",inspectHand);
 
 function makeHand(){
  const g=new THREE.Group();
