@@ -22,6 +22,9 @@ button:disabled{opacity:.45}
 #game:fullscreen canvas{width:100%;height:100%}
 #game:fullscreen #hint{font-size:15px;padding:10px 14px}
 #fullscreen{white-space:nowrap}
+#mobileStick{display:none;position:absolute;left:22px;bottom:22px;width:132px;height:132px;border:2px solid #fff9;border-radius:50%;background:#182b4777;touch-action:none;z-index:5}
+#stickKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;transform:translate(-50%,-50%);background:#ffe08ddd;border:2px solid white;box-shadow:0 2px 12px #0008;pointer-events:none}
+#mobileTip{display:none;position:absolute;right:12px;bottom:18px;background:#15243dcc;padding:7px 9px;border-radius:8px;font-size:12px;pointer-events:none}
 canvas{width:100%;height:100%;display:block;touch-action:none}
 #arena{display:none}
 #players{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
@@ -41,6 +44,9 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
  main{padding:7px}
  #game{height:55vh;min-height:340px}
  .panel{padding:10px}
+ #controls>div{display:none}
+ #mobileStick{display:block}
+ #mobileTip{display:block}
 }
 </style>
 </head>
@@ -78,6 +84,8 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 <div id="hint">WASD 移動・按住右鍵拖曳轉向・左鍵拍擊</div>
 <div id="crosshair"></div>
 <div id="toast"></div>
+<div id="mobileStick"><div id="stickKnob"></div></div>
+<div id="mobileTip">右側滑動轉視角</div>
 <div id="credit">圖片：images.jfif</div>
 </div>
 
@@ -101,7 +109,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 <button id="hit">拍！</button>
 </div>
 
-<p class="small">電腦：WASD 移動、按住滑鼠右鍵拖曳轉向、左鍵拍擊。手機：方向鍵和拍擊按鈕。</p>
+<p class="small">電腦：WASD 移動、按住滑鼠右鍵拖曳轉向、左鍵拍擊。手機：左側虛擬搖桿移動，右側滑動畫面轉向，拍擊按鈕攻擊。</p>
 <button id="leave">離開房間</button>
 </section>
 </main>
@@ -114,6 +122,7 @@ const $=id=>document.getElementById(id);
 
 let roomCode=null,myId=null,players=[],phase="waiting";
 let myX=0,myZ=0,yaw=0,pitch=0;
+let stickX=0,stickY=0,touchLookId=null,lastTouchX=0,lastTouchY=0;
 let scene,camera,renderer,hand,skyDome;
 let objects={};
 let lastHit=0,lastMoveSent=0,swingStart=0;
@@ -393,14 +402,15 @@ function createCharacter(color){
 
  // 對手整體外發光輪廓：用背面放大的半透明外殼形成描邊
  const glowMat=new THREE.MeshBasicMaterial({
-  color:0x55f5ff,transparent:true,opacity:.62,
-  side:THREE.BackSide,depthWrite:false
+  color:0xffe600,transparent:true,opacity:.98,
+  side:THREE.BackSide,depthWrite:false,depthTest:false
  });
  const bodyGlow=new THREE.Mesh(
   new THREE.CapsuleGeometry(.43,.82,6,14),glowMat
  );
  bodyGlow.position.y=1.02;
  bodyGlow.scale.set(1.13,1.08,1.13);
+ bodyGlow.renderOrder=20;
  g.add(bodyGlow);
 
  const headGlow=new THREE.Mesh(
@@ -409,16 +419,18 @@ function createCharacter(color){
  );
  headGlow.position.y=1.78;
  headGlow.scale.setScalar(1.12);
+ headGlow.renderOrder=21;
  g.add(headGlow);
 
  const hipGlowMat=glowMat.clone();
- hipGlowMat.opacity=.48;
+ hipGlowMat.opacity=.9;
  for(const x of [-.205,.205]){
   const halo=new THREE.Mesh(
    new THREE.SphereGeometry(.32,18,14),hipGlowMat
   );
   halo.scale.set(1.15,1.18,.95);
   halo.position.set(x,.78,.285);
+  halo.renderOrder=22;
   g.add(halo);
  }
 
@@ -732,6 +744,61 @@ document.addEventListener("fullscreenchange",()=>{
 
 function setKey(k,v){keys[k]=v}
 
+const stick=$("mobileStick");
+const knob=$("stickKnob");
+function updateStick(e){
+ const r=stick.getBoundingClientRect();
+ const cx=r.left+r.width/2,cy=r.top+r.height/2;
+ const max=r.width*.34;
+ let dx=e.clientX-cx,dy=e.clientY-cy;
+ const len=Math.hypot(dx,dy);
+ if(len>max){dx=dx/len*max;dy=dy/len*max;}
+ stickX=dx/max;
+ stickY=dy/max;
+ knob.style.transform="translate(calc(-50% + "+dx+"px),calc(-50% + "+dy+"px))";
+}
+function resetStick(){
+ stickX=0;stickY=0;
+ knob.style.transform="translate(-50%,-50%)";
+}
+stick.addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ stick.setPointerCapture(e.pointerId);
+ updateStick(e);
+});
+stick.addEventListener("pointermove",e=>{
+ if(e.buttons||e.pressure>0)updateStick(e);
+});
+["pointerup","pointercancel","lostpointercapture"].forEach(ev=>
+ stick.addEventListener(ev,resetStick)
+);
+
+// 手機在畫面右側滑動即可轉動鏡頭，操作方式接近 Roblox。
+$("view").addEventListener("touchstart",e=>{
+ if(e.target.closest("#mobileStick"))return;
+ const t=e.changedTouches[0];
+ if(t.clientX<window.innerWidth*.38)return;
+ touchLookId=t.identifier;
+ lastTouchX=t.clientX;
+ lastTouchY=t.clientY;
+},{passive:true});
+$("view").addEventListener("touchmove",e=>{
+ if(touchLookId===null)return;
+ for(const t of e.changedTouches){
+  if(t.identifier!==touchLookId)continue;
+  yaw-=(t.clientX-lastTouchX)*.004;
+  pitch-=(t.clientY-lastTouchY)*.003;
+  pitch=Math.max(-1.15,Math.min(1.15,pitch));
+  lastTouchX=t.clientX;
+  lastTouchY=t.clientY;
+ }
+},{passive:true});
+function endTouchLook(e){
+ for(const t of e.changedTouches)if(t.identifier===touchLookId)touchLookId=null;
+}
+$("view").addEventListener("touchend",endTouchLook,{passive:true});
+$("view").addEventListener("touchcancel",endTouchLook,{passive:true});
+
 document.addEventListener("keydown",e=>{
  const k=e.key.toLowerCase();
  if(k in keys){
@@ -776,8 +843,8 @@ function blocked(x,z){
 }
 
 function movePlayer(dt){
- let f=(keys.w?1:0)-(keys.s?1:0);
- let s=(keys.d?1:0)-(keys.a?1:0);
+ let f=(keys.w?1:0)-(keys.s?1:0)-stickY;
+ let s=(keys.d?1:0)-(keys.a?1:0)+stickX;
 
  if(f||s){
   const l=Math.hypot(f,s)||1;
