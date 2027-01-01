@@ -1046,6 +1046,10 @@ document.addEventListener("wheel",e=>{
 },{capture:true,passive:false});
 
 document.addEventListener("keydown",e=>{
+ const target=e.target;
+ const tag=(target&&target.tagName||"").toLowerCase();
+ // 正在輸入暱稱或房間代碼時，不攔截 WASD、空白鍵等文字輸入。
+ if(tag==="input"||tag==="textarea"||tag==="select"||target?.isContentEditable)return;
  const pressedKey=e.key.toLowerCase();
  if(pressedKey==="f"&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
   const tag=(e.target&&e.target.tagName||"").toLowerCase();
