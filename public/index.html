@@ -147,6 +147,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 
 <div class="row">
 <button id="start">開始對戰</button>
+<button id="returnWaiting" style="display:none;background:#9ec7ff">回到等待室</button>
 <button id="copy">複製房間代碼</button>
 <button id="fullscreen">⛶ 全螢幕</button>
 </div>
@@ -257,6 +258,7 @@ $("join").onclick=()=>{
 };
 
 $("start").onclick=()=>socket.emit("startRound");
+$("returnWaiting").onclick=()=>socket.emit("returnToWaiting");
 
 $("copy").onclick=async()=>{
  try{
@@ -305,6 +307,8 @@ socket.on("state",s=>{
  renderPlayers();
 
  $("start").disabled=["countdown","playing"].includes(phase)||players.length<2;
+  $("start").textContent=phase==="finished"?"🔄 重新開始":"開始對戰";
+  $("returnWaiting").style.display=phase==="finished"?"inline-block":"none";
 
  if(phase==="waiting"){
   $("status").textContent=players.length<2?
