@@ -894,7 +894,7 @@ $("view").addEventListener("touchcancel",endTouchLook,{passive:true});
 document.addEventListener("keydown",e=>{
  if(e.code==="Space"){
   e.preventDefault();
-  if(jumpY<=0.001){jumpVelocity=6.5;}
+  if(jumpY<=0.001||Math.abs(jumpY-1.5)<.01){jumpVelocity=8.8;}
   return;
  }
  const k=e.key.toLowerCase();
@@ -933,41 +933,74 @@ $("hit").addEventListener("pointerdown",e=>{
  attack();
 });
 
-function blocked(x,z){
+function blocked(x,z,feetY=jumpY){
  for(const [ox,oz,w,d] of obstacles){
+  // 跳到箱子頂部後可在箱面上移動，不再被箱體側面擋住。
+  if(feetY>=1.48)continue;
   if(Math.abs(x-ox)<w/2+.55&&Math.abs(z-oz)<d/2+.55)return true;
  }
  return false;
 }
 
+let velocityX=0,velocityZ=0;
 function movePlayer(dt){
+ const previousY=jumpY;
  if(jumpY>0||jumpVelocity>0){
   jumpVelocity-=18*dt;
   jumpY+=jumpVelocity*dt;
-  if(jumpY<0){jumpY=0;jumpVelocity=0;}
  }
+
  let f=(keys.w?1:0)-(keys.s?1:0)-stickY;
  let s=(keys.d?1:0)-(keys.a?1:0)+stickX;
+ const inputLength=Math.hypot(f,s);
+ if(inputLength>1){f/=inputLength;s/=inputLength;}
 
- if(f||s){
-  const l=Math.hypot(f,s)||1;
-  f/=l;s/=l;
+ const hasInput=inputLength>.06;
+ let wishX=0,wishZ=0;
+ if(hasInput){
+  wishX=-Math.sin(yaw)*f+Math.cos(yaw)*s;
+  wishZ=-Math.cos(yaw)*f-Math.sin(yaw)*s;
+ }
 
-  const speed=6*dt;
-  const dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*speed;
-  const dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*speed;
+ // 地面加速與空中控制；跳躍時斜向修正可逐步累積額外速度。
+ const airborne=jumpY>.03||jumpVelocity>0;
+ if(hasInput){
+  const accel=airborne?5.2:24;
+  velocityX+=(wishX*6-velocityX)*Math.min(1,accel*dt);
+  velocityZ+=(wishZ*6-velocityZ)*Math.min(1,accel*dt);
+  if(airborne&&Math.abs(s)>.18&&Math.abs(f)>.18){
+   const strafeBoost=1.8*dt;
+   velocityX+=wishX*strafeBoost;
+   velocityZ+=wishZ*strafeBoost;
+  }
+ }else if(!airborne){
+  const friction=Math.exp(-12*dt);
+  velocityX*=friction;velocityZ*=friction;
+ }else{
+  velocityX*=Math.exp(-.35*dt);velocityZ*=Math.exp(-.35*dt);
+ }
+ const maxSpeed=airborne?10.5:6;
+ const speedNow=Math.hypot(velocityX,velocityZ);
+ if(speedNow>maxSpeed){velocityX*=maxSpeed/speedNow;velocityZ*=maxSpeed/speedNow;}
 
-  // Roblox 第一人稱 CameraRelative：角色朝向由鏡頭控制，並在 animate() 平滑跟隨。
+ const nx=Math.max(-22,Math.min(22,myX+velocityX*dt));
+ const nz=Math.max(-22,Math.min(22,myZ+velocityZ*dt));
+ if(!blocked(nx,myZ))myX=nx;else velocityX=0;
+ if(!blocked(myX,nz))myZ=nz;else velocityZ=0;
 
-  const nx=Math.max(-22,Math.min(22,myX+dx));
-  const nz=Math.max(-22,Math.min(22,myZ+dz));
-
-  if(!blocked(nx,myZ))myX=nx;
-  if(!blocked(myX,nz))myZ=nz;
+ // 下降時可落在箱頂；箱子高度 1.5，跳躍峰值足以越過箱沿。
+ if(jumpVelocity<0){
+  let landedOnBox=false;
+  for(const [ox,oz,w,d] of obstacles){
+   const over=Math.abs(myX-ox)<w/2+.28&&Math.abs(myZ-oz)<d/2+.28;
+   if(over&&previousY>=1.5&&jumpY<=1.5){
+    jumpY=1.5;jumpVelocity=0;landedOnBox=true;break;
+   }
+  }
+  if(!landedOnBox&&jumpY<=0){jumpY=0;jumpVelocity=0;}
  }
 
  const now=performance.now();
-
  if(now-lastMoveSent>65){
   socket.emit("move",{x:myX,z:myZ,angle:playerFacingYaw,jumpY});
   lastMoveSent=now;
