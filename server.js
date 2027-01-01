@@ -36,10 +36,10 @@ function joinRoom(socket, room, name, callback) {
   }
 
   const spawnPoints = [
-    [-16, -16, Math.PI * .75], [16, -16, -Math.PI * .75],
-    [-16, 16, Math.PI * .25], [16, 16, -Math.PI * .25],
-    [0, -18, Math.PI], [0, 18, 0],
-    [-18, 0, Math.PI / 2], [18, 0, -Math.PI / 2]
+    [-160, -160, Math.PI * .75], [160, -160, -Math.PI * .75],
+    [-160, 160, Math.PI * .25], [160, 160, -Math.PI * .25],
+    [0, -180, Math.PI], [0, 180, 0],
+    [-180, 0, Math.PI / 2], [180, 0, -Math.PI / 2]
   ];
   const spawn = spawnPoints[room.players.size] || [0, 0, 0];
 
@@ -140,8 +140,8 @@ io.on("connection", socket => {
     if (!p || !["waiting", "playing"].includes(room.phase)) return;
     if (![x, z, angle, jumpY].every(Number.isFinite)) return;
 
-    p.x = Math.max(-22, Math.min(22, x));
-    p.z = Math.max(-22, Math.min(22, z));
+    p.x = Math.max(-280, Math.min(280, x));
+    p.z = Math.max(-280, Math.min(280, z));
     p.angle = angle;
     p.jumpY = Math.max(0, Math.min(2.5, jumpY));
 
@@ -213,8 +213,8 @@ io.on("connection", socket => {
       const dz = target.z - attacker.z;
       const len = Math.hypot(dx, dz) || 1;
 
-      target.x = Math.max(-21, Math.min(21, target.x + dx / len * 0.75));
-      target.z = Math.max(-21, Math.min(21, target.z + dz / len * 0.75));
+      target.x = Math.max(-279, Math.min(279, target.x + dx / len * 0.75));
+      target.z = Math.max(-279, Math.min(279, target.z + dz / len * 0.75));
 
       io.to(room.code).emit("hitEffect", {
         attacker: attacker.id,
