@@ -891,10 +891,22 @@ function endTouchLook(e){
 $("view").addEventListener("touchend",endTouchLook,{passive:true});
 $("view").addEventListener("touchcancel",endTouchLook,{passive:true});
 
+function triggerJump(){
+ if(jumpY<=0.001||Math.abs(jumpY-1.5)<.01)jumpVelocity=8.8;
+}
+
+// 隱藏操作：滑鼠滾輪向下等同跳躍，可在落地瞬間連續滾動接續跳躍。
+$("view").addEventListener("wheel",e=>{
+ if(e.deltaY>0){
+  e.preventDefault();
+  triggerJump();
+ }
+},{passive:false});
+
 document.addEventListener("keydown",e=>{
  if(e.code==="Space"){
   e.preventDefault();
-  if(jumpY<=0.001||Math.abs(jumpY-1.5)<.01){jumpVelocity=8.8;}
+  triggerJump();
   return;
  }
  const k=e.key.toLowerCase();
