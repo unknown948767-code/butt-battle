@@ -31,11 +31,11 @@ button:disabled{opacity:.45}
 #arena:has(#game.mobile-fullscreen) #controls #hit{display:none}
 @media (orientation:landscape) and (max-height:600px){
  #game.mobile-fullscreen{height:100vh;height:100dvh}
- #game.mobile-fullscreen #mobileStick{left:max(16px,env(safe-area-inset-left));bottom:calc(env(safe-area-inset-bottom) + 82px);width:116px;height:116px}
- #game.mobile-fullscreen #stickKnob{width:48px;height:48px}
- #game.mobile-fullscreen #mobileHitOverlay{right:max(18px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 82px);width:88px;height:74px}
+ #game.mobile-fullscreen #mobileStick{left:max(16px,env(safe-area-inset-left));bottom:130px;width:104px;height:104px}
+ #game.mobile-fullscreen #stickKnob{width:44px;height:44px}
+ #game.mobile-fullscreen #mobileHitOverlay{right:max(18px,env(safe-area-inset-right));bottom:130px;width:88px;height:74px}
  #game.mobile-fullscreen #mobileExitFullscreen{right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 10px)}
- #game.mobile-fullscreen #mobileTip{bottom:calc(env(safe-area-inset-bottom) + 18px);font-size:10px}
+ #game.mobile-fullscreen #mobileTip{top:calc(env(safe-area-inset-top) + 12px);bottom:auto;font-size:10px}
  #game.mobile-fullscreen #credit{display:none}
 }
 #mobileStick{display:none;position:absolute;left:22px;bottom:22px;width:132px;height:132px;border:2px solid #fff9;border-radius:50%;background:#182b4777;touch-action:none;z-index:5}
@@ -738,7 +738,7 @@ document.addEventListener("mousemove",e=>{
  lastPointerX=e.clientX;
  lastPointerY=e.clientY;
  yaw-=dx*.004;
- pitch-=dy*.003;
+ pitch+=dy*.003;
  pitch=Math.max(-1.15,Math.min(1.15,pitch));
 });
 
@@ -845,7 +845,7 @@ $("view").addEventListener("touchmove",e=>{
  for(const t of e.changedTouches){
   if(t.identifier!==touchLookId)continue;
   yaw-=(t.clientX-lastTouchX)*.004;
-  pitch-=(t.clientY-lastTouchY)*.003;
+  pitch+=(t.clientY-lastTouchY)*.003;
   pitch=Math.max(-1.15,Math.min(1.15,pitch));
   lastTouchX=t.clientX;
   lastTouchY=t.clientY;
