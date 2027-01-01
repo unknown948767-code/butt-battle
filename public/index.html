@@ -1052,19 +1052,22 @@ function animate(){
   const rig=avatar.userData.rig;
   if(rig){
    const px=p.x||0,pz=p.z||0;
+   let distance=0;
    if(rig.lastX!==null){
-    const distance=Math.hypot(px-rig.lastX,pz-rig.lastZ);
-    if(distance>.001)rig.walk+=dt*10;
+    distance=Math.hypot(px-rig.lastX,pz-rig.lastZ);
+    if(distance>.001){
+     rig.walk+=dt*10;
+     rig.lastMoveAt=performance.now();
+    }
    }
    rig.lastX=px;rig.lastZ=pz;
    const gait=Math.sin(rig.walk);
-   // 根據每幀位置變化調整步伐；閒置時四肢自然回正。
-   const a=rig.isMoving?.55:0;
-   rig.legs[0].rotation.x=THREE.MathUtils.damp(rig.legs[0].rotation.x,Math.sin(rig.walk)*a,dt,12);
-   rig.legs[1].rotation.x=THREE.MathUtils.damp(rig.legs[1].rotation.x,-Math.sin(rig.walk)*a,dt,12);
-   rig.arms[0].rotation.x=THREE.MathUtils.damp(rig.arms[0].rotation.x,-Math.sin(rig.walk)*a*.72,dt,12);
-   rig.arms[1].rotation.x=THREE.MathUtils.damp(rig.arms[1].rotation.x,Math.sin(rig.walk)*a*.72,dt,12);
-   rig.isMoving=distance>.001;
+   const movingNow=performance.now()-(rig.lastMoveAt||0)<180;
+   const amount=movingNow?.55:0;
+   rig.legs[0].rotation.x=THREE.MathUtils.damp(rig.legs[0].rotation.x,gait*amount,dt,12);
+   rig.legs[1].rotation.x=THREE.MathUtils.damp(rig.legs[1].rotation.x,-gait*amount,dt,12);
+   rig.arms[0].rotation.x=THREE.MathUtils.damp(rig.arms[0].rotation.x,-gait*amount*.72,dt,12);
+   rig.arms[1].rotation.x=THREE.MathUtils.damp(rig.arms[1].rotation.x,gait*amount*.72,dt,12);
   }
  }
 
