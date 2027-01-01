@@ -748,6 +748,7 @@ function setKey(k,v){keys[k]=v}
 
 const stick=$("mobileStick");
 const knob=$("stickKnob");
+let stickPointerId=null;
 function updateStick(e){
  const r=stick.getBoundingClientRect();
  const cx=r.left+r.width/2,cy=r.top+r.height/2;
@@ -760,19 +761,23 @@ function updateStick(e){
  knob.style.transform="translate(calc(-50% + "+dx+"px),calc(-50% + "+dy+"px))";
 }
 function resetStick(){
+ stickPointerId=null;
  stickX=0;stickY=0;
  knob.style.transform="translate(-50%,-50%)";
 }
 stick.addEventListener("pointerdown",e=>{
  e.preventDefault();
+ stickPointerId=e.pointerId;
  stick.setPointerCapture(e.pointerId);
  updateStick(e);
 });
 stick.addEventListener("pointermove",e=>{
- if(e.buttons||e.pressure>0)updateStick(e);
+ if(e.pointerId===stickPointerId)updateStick(e);
 });
 ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>
- stick.addEventListener(ev,resetStick)
+ stick.addEventListener(ev,e=>{
+  if(stickPointerId===e.pointerId)resetStick();
+ })
 );
 
 // 手機在畫面右側滑動即可轉動鏡頭，操作方式接近 Roblox。
@@ -858,8 +863,9 @@ function movePlayer(dt){
 
   // 手機輪盤推動時，角色自動朝移動方向轉身；鏡頭仍可獨立滑動。
   if(Math.abs(stickX)>.08||Math.abs(stickY)>.08){
+   // 以實際世界座標的移動向量決定角色朝向，不依賴鏡頭角度。
    playerFacingYaw=Math.atan2(dx,-dz);
-  }else if(Math.abs(f)+Math.abs(s)>0){
+  }else{
    playerFacingYaw=yaw;
   }
 
