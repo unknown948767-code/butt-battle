@@ -49,16 +49,6 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 #status{color:#ffcf70;font-weight:bold}
 .hand-picker{margin:14px 0;padding:12px;background:#172940;border:1px solid #ffffff22;border-radius:12px}
 .hand-preview-hint{font-size:12px;color:#d5e3f1;margin:6px 0 0}
-#presidentPreview{display:none;position:absolute;inset:0;z-index:30;background:#071322eF;align-items:center;justify-content:center;padding:12px}
-#presidentPreview.open{display:flex}
-#presidentPreviewCard{width:min(520px,100%);background:linear-gradient(160deg,#294866,#14243a);border:1px solid #ffffff44;border-radius:18px;padding:14px;box-shadow:0 18px 60px #0009}
-#presidentPreviewTop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
-#presidentPreviewTitle{font-weight:900;color:#ffe0a0}
-#presidentPreviewCanvas{display:block;width:100%;height:min(58vh,440px);min-height:280px;border-radius:12px;background:linear-gradient(#8dcbe7,#d6e6c9 70%,#73955e)}
-#presidentPreviewNote{text-align:center;color:#d8e6f3;font-size:12px;margin:9px 0 0}
-#presidentPreviewClose{background:#ffcf70}
-.hand-preview-button{width:100%;margin-top:8px;background:#456080;color:white}
-@media(max-width:480px){#presidentPreview{padding:8px}#presidentPreviewCard{padding:10px}#presidentPreviewCanvas{height:55vh;min-height:250px}}
 .hand-picker-title{margin:0 0 9px;font-weight:bold;color:#ffe3a3}
 .hand-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .hand-option{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:88px;background:#354966;color:white;border:2px solid transparent;padding:8px 4px}
@@ -140,19 +130,13 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 <div id="game">
 <canvas id="view"></canvas>
 <div id="hint">WASD 移動・右鍵轉向・左鍵拍擊</div>
-<button id="inGamePresidentPreview" style="position:absolute;left:10px;top:52px;z-index:6;padding:8px 11px;background:#ffc15e;color:#19263b">檢視角色 (Y)</button>
+<button id="inGamePresidentPreview" style="position:absolute;left:10px;top:52px;z-index:6;padding:8px 11px;background:#ffc15e;color:#19263b">拳套旋轉一圈 (Y)</button>
 <div id="crosshair"></div>
 <div id="leaderboard">
  <h3>🏆 即時排行榜</h3>
  <div id="leaderboardRows"><div class="lb-empty">等待玩家加入…</div></div>
 </div>
 <div id="toast"></div>
-<div id="presidentPreview" aria-hidden="true">
- <div id="presidentPreviewCard">
-  <div id="presidentPreviewTop"><div id="presidentPreviewTitle">拳套檢視</div><button id="presidentPreviewClose">關閉 (Y)</button></div>
-  <canvas id="presidentPreviewCanvas"></canvas>
-  <p id="presidentPreviewNote">目前使用的拳套正在自動旋轉，可查看正面、側面與背面。</p>
- </div>
 </div>
 <div id="mobileStick"><div id="stickKnob"></div></div>
 <div id="mobileTip">左側輪盤移動並自動轉向・右側滑動轉視角</div>
@@ -404,66 +388,12 @@ function box(x,y,z,sx,sy,sz,color){
  return m;
 }
 
-let presidentPreviewRenderer=null,presidentPreviewScene=null,presidentPreviewCamera=null,presidentPreviewModel=null,presidentPreviewFrame=0,presidentPreviewLast=0;
-function buildPresidentPreview(){
- // 直接複製目前遊戲中的第一人稱拳套，確保檢視外觀與實際使用完全一致。
- const model=hand.clone(true);
- model.position.set(0,0,0);
- model.rotation.set(0,0,0);
- model.scale.setScalar(2.25);
- model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.renderOrder=1;}});
- return model;
+let handSpinStart=0;
+function spinHandOnce(){
+ if(!hand)return;
+ handSpinStart=performance.now();
 }
-function resizePresidentPreview(){
- if(!presidentPreviewRenderer)return;
- const canvas=$("presidentPreviewCanvas"),w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
- presidentPreviewRenderer.setSize(w,h,false);
- presidentPreviewCamera.aspect=w/h;presidentPreviewCamera.updateProjectionMatrix();
-}
-function openPresidentPreview(){
- const overlay=$("presidentPreview");
- overlay.classList.add("open");overlay.setAttribute("aria-hidden","false");
- $("presidentPreviewTitle").textContent="總統角色檢視："+({xi:"習近平",trump:"川普",lai:"賴清德",putin:"普丁"}[selectedHandStyle]||"總統");
- if(!presidentPreviewRenderer){
-  presidentPreviewScene=new THREE.Scene();
-  presidentPreviewScene.background=new THREE.Color(0x9bcfe8);
-  presidentPreviewScene.fog=new THREE.Fog(0x9bcfe8,8,18);
-  presidentPreviewCamera=new THREE.PerspectiveCamera(35,1,.1,30);
-  presidentPreviewCamera.position.set(0,0,3.1);presidentPreviewCamera.lookAt(0,0,0);
-  presidentPreviewRenderer=new THREE.WebGLRenderer({canvas:$("presidentPreviewCanvas"),antialias:true,alpha:false});
-  presidentPreviewRenderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
-  presidentPreviewRenderer.outputColorSpace=THREE.SRGBColorSpace;
-  presidentPreviewScene.add(new THREE.HemisphereLight(0xffffff,0x526344,2));
-  const key=new THREE.DirectionalLight(0xfff0d5,2.2);key.position.set(-3,6,5);presidentPreviewScene.add(key);
-  const ground=new THREE.Mesh(new THREE.CircleGeometry(4,48),new THREE.MeshStandardMaterial({color:0x76985d,roughness:1}));
-  ground.rotation.x=-Math.PI/2;ground.position.y=-.08;presidentPreviewScene.add(ground);
- }
- if(presidentPreviewModel)presidentPreviewScene.remove(presidentPreviewModel);
- presidentPreviewModel=buildPresidentPreview();presidentPreviewScene.add(presidentPreviewModel);
- resizePresidentPreview();
- cancelAnimationFrame(presidentPreviewFrame);
- presidentPreviewLast=performance.now();
- const draw=now=>{
-  if(!$("presidentPreview").classList.contains("open"))return;
-  const dt=Math.min((now-presidentPreviewLast)/1000,.05);presidentPreviewLast=now;
-  if(presidentPreviewModel)presidentPreviewModel.rotation.y+=dt*.85;
-  presidentPreviewRenderer.render(presidentPreviewScene,presidentPreviewCamera);
-  presidentPreviewFrame=requestAnimationFrame(draw);
- };
- presidentPreviewFrame=requestAnimationFrame(draw);
-}
-function closePresidentPreview(){
- $("presidentPreview").classList.remove("open");$("presidentPreview").setAttribute("aria-hidden","true");
- cancelAnimationFrame(presidentPreviewFrame);
-}
-function togglePresidentPreview(){
- if(!$("presidentPreview"))return;
- if($("presidentPreview").classList.contains("open"))closePresidentPreview();else openPresidentPreview();
-}
-$("inGamePresidentPreview").addEventListener("click",openPresidentPreview);
-$("presidentPreviewClose").addEventListener("click",closePresidentPreview);
-$("presidentPreview").addEventListener("click",e=>{if(e.target===$("presidentPreview"))closePresidentPreview();});
-window.addEventListener("resize",resizePresidentPreview);
+$("inGamePresidentPreview").addEventListener("click",spinHandOnce);
 
 function makeHand(){
  const g=new THREE.Group();
@@ -1020,7 +950,7 @@ document.addEventListener("wheel",e=>{
 },{capture:true,passive:false});
 
 document.addEventListener("keydown",e=>{
- if(e.key.toLowerCase()==="y"&&!e.repeat&&$("arena").style.display==="block"){e.preventDefault();togglePresidentPreview();return;}
+ if(e.key.toLowerCase()==="y"&&!e.repeat&&$("arena").style.display==="block"){e.preventDefault();spinHandOnce();return;}
  if(e.code==="Escape"&&$("presidentPreview").classList.contains("open")){closePresidentPreview();return;}
  if(e.code==="Space"){
   e.preventDefault();
@@ -1191,7 +1121,11 @@ function animate(){
   const walkT=performance.now()*.012;
   const bob=moving?Math.sin(walkT)*.035:0;
   hand.position.set(.58,-.70+bob,-1.20);
-  hand.rotation.set(-.18+(moving?Math.sin(walkT)*.045:0),-.12,0);
+  const spinElapsed=handSpinStart?Math.max(0,(performance.now()-handSpinStart)/1150):2;
+  const spinProgress=Math.min(1,spinElapsed);
+  const spinAngle=spinProgress<1?(spinProgress*spinProgress*(3-2*spinProgress))*Math.PI*2:0;
+  if(spinProgress>=1)handSpinStart=0;
+  hand.rotation.set(-.18+(moving?Math.sin(walkT)*.045:0),-.12+spinAngle,0);
   if(swingStart){
    const t=(performance.now()-swingStart)/420;
    if(t<1){
@@ -1199,7 +1133,7 @@ function animate(){
     const strike=Math.max(0,Math.sin(Math.max(0,(t-.28)/.72*Math.PI)));
     const recoil=t>.72?Math.sin((t-.72)/.28*Math.PI):0;
     hand.rotation.x=-.18+windup*.42-strike*.95+recoil*.12;
-    hand.rotation.y=-.12-strike*.18;
+    hand.rotation.y=-.12+spinAngle-strike*.18;
     hand.position.z=-1.20+windup*.12+strike*.42;
     hand.position.y=-.70+windup*.04+strike*.10+bob;
     hand.position.x=.58-strike*.07;
