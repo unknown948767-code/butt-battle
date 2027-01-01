@@ -1163,7 +1163,7 @@ function movePlayer(dt){
   const groundMax=9.5+4.5*easedRamp;
   if(airborne){
    // 空中持續施加加速度，不設速度封頂。
-   const airAccel=10.5;
+   const airAccel=30;
    velocityX+=wishX*airAccel*dt;
    velocityZ+=wishZ*airAccel*dt;
   }else{
