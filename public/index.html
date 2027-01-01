@@ -49,7 +49,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 #status{color:#ffcf70;font-weight:bold}
 .hand-picker{margin:14px 0;padding:12px;background:#172940;border:1px solid #ffffff22;border-radius:12px}
 .hand-preview-hint{font-size:12px;color:#d5e3f1;margin:6px 0 0}
-#presidentPreview{display:none;position:fixed;inset:0;z-index:20000;background:#071322eF;align-items:center;justify-content:center;padding:16px}
+#presidentPreview{display:none;position:absolute;inset:0;z-index:30;background:#071322eF;align-items:center;justify-content:center;padding:12px}
 #presidentPreview.open{display:flex}
 #presidentPreviewCard{width:min(520px,100%);background:linear-gradient(160deg,#294866,#14243a);border:1px solid #ffffff44;border-radius:18px;padding:14px;box-shadow:0 18px 60px #0009}
 #presidentPreviewTop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
@@ -114,8 +114,6 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
   <button type="button" class="hand-option" data-hand="putin"><span class="hand-icon">🇷🇺</span><span>普丁</span></button>
  </div>
  <p class="small" id="handChoiceNote">目前選擇：習近平</p>
- <button type="button" id="previewPresident" class="hand-preview-button">按 Y 或點此檢視總統全身</button>
- <p class="hand-preview-hint">檢視時會自動旋轉一圈，可以看見正面、側面與背面。</p>
 </div>
 <div class="row"><button id="create">建立房間</button></div>
 <div class="row">
@@ -141,13 +139,21 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 
 <div id="game">
 <canvas id="view"></canvas>
-<div id="hint">電腦：WASD 移動・右鍵拖曳轉向・左鍵拍擊</div>
+<div id="hint">WASD 移動・右鍵轉向・左鍵拍擊</div>
+<button id="inGamePresidentPreview" style="position:absolute;left:10px;top:52px;z-index:6;padding:8px 11px;background:#ffc15e;color:#19263b">檢視角色 (Y)</button>
 <div id="crosshair"></div>
 <div id="leaderboard">
  <h3>🏆 即時排行榜</h3>
  <div id="leaderboardRows"><div class="lb-empty">等待玩家加入…</div></div>
 </div>
 <div id="toast"></div>
+<div id="presidentPreview" aria-hidden="true">
+ <div id="presidentPreviewCard">
+  <div id="presidentPreviewTop"><div id="presidentPreviewTitle">總統角色檢視</div><button id="presidentPreviewClose">關閉 (Y)</button></div>
+  <canvas id="presidentPreviewCanvas"></canvas>
+  <p id="presidentPreviewNote">角色正在自動旋轉，完整展示正面、側面與背面。</p>
+ </div>
+</div>
 <div id="mobileStick"><div id="stickKnob"></div></div>
 <div id="mobileTip">左側輪盤移動並自動轉向・右側滑動轉視角</div>
 <button id="mobileExitFullscreen">退出全螢幕</button>
@@ -179,14 +185,6 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 <button id="leave">離開房間</button>
 </section>
 </main>
-<div id="presidentPreview" aria-hidden="true">
- <div id="presidentPreviewCard">
-  <div id="presidentPreviewTop"><div id="presidentPreviewTitle">總統角色檢視</div><button id="presidentPreviewClose">關閉 (Y)</button></div>
-  <canvas id="presidentPreviewCanvas"></canvas>
-  <p id="presidentPreviewNote">角色正在自動旋轉，完整展示正面、側面與背面。</p>
- </div>
-</div>
-
 <script src="/socket.io/socket.io.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
@@ -486,7 +484,7 @@ function togglePresidentPreview(){
  if(!$("presidentPreview"))return;
  if($("presidentPreview").classList.contains("open"))closePresidentPreview();else openPresidentPreview();
 }
-$("previewPresident").addEventListener("click",openPresidentPreview);
+$("inGamePresidentPreview").addEventListener("click",openPresidentPreview);
 $("presidentPreviewClose").addEventListener("click",closePresidentPreview);
 $("presidentPreview").addEventListener("click",e=>{if(e.target===$("presidentPreview"))closePresidentPreview();});
 window.addEventListener("resize",resizePresidentPreview);
@@ -1046,7 +1044,7 @@ document.addEventListener("wheel",e=>{
 },{capture:true,passive:false});
 
 document.addEventListener("keydown",e=>{
- if(e.key.toLowerCase()==="y"&&!e.repeat){e.preventDefault();togglePresidentPreview();return;}
+ if(e.key.toLowerCase()==="y"&&!e.repeat&&$("arena").style.display==="block"){e.preventDefault();togglePresidentPreview();return;}
  if(e.code==="Escape"&&$("presidentPreview").classList.contains("open")){closePresidentPreview();return;}
  if(e.code==="Space"){
   e.preventDefault();
