@@ -35,12 +35,20 @@ function joinRoom(socket, room, name, callback) {
     return callback({ ok: false, error: "比賽已開始！" });
   }
 
+  const spawnPoints = [
+    [-16, -16, Math.PI * .75], [16, -16, -Math.PI * .75],
+    [-16, 16, Math.PI * .25], [16, 16, -Math.PI * .25],
+    [0, -18, Math.PI], [0, 18, 0],
+    [-18, 0, Math.PI / 2], [18, 0, -Math.PI / 2]
+  ];
+  const spawn = spawnPoints[room.players.size] || [0, 0, 0];
+
   room.players.set(socket.id, {
     id: socket.id,
     name: String(name || "玩家").slice(0, 12),
-    x: Math.random() * 12 - 6,
-    z: Math.random() * 12 - 6,
-    angle: 0,
+    x: spawn[0],
+    z: spawn[1],
+    angle: spawn[2],
     score: 0,
     hitsTaken: 0,
     combo: 0,
@@ -93,13 +101,13 @@ io.on("connection", socket => {
   socket.on("startRound", () => {
     const room = rooms.get(socket.data.roomCode);
 
-    if (!room || room.phase === "playing") return;
+    if (!room || !["waiting", "finished"].includes(room.phase)) return;
     if (room.players.size < 2) return;
 
     clearTimeout(room.timer);
 
-    room.phase = "playing";
-    room.endsAt = Date.now() + ROUND_TIME;
+    room.phase = "countdown";
+    room.endsAt = Date.now() + 3000;
 
     for (const p of room.players.values()) {
       p.score = 0;
@@ -111,9 +119,17 @@ io.on("connection", socket => {
     sendState(room);
 
     room.timer = setTimeout(() => {
-      room.phase = "finished";
+      if (!rooms.has(room.code) || room.phase !== "countdown") return;
+      room.phase = "playing";
+      room.endsAt = Date.now() + ROUND_TIME;
       sendState(room);
-    }, ROUND_TIME);
+
+      room.timer = setTimeout(() => {
+        room.phase = "finished";
+        room.endsAt = null;
+        sendState(room);
+      }, ROUND_TIME);
+    }, 3000);
   });
 
   socket.on("move", ({ x, z, angle } = {}) => {
@@ -144,7 +160,7 @@ io.on("connection", socket => {
 
     const now = Date.now();
 
-    if (now - attacker.lastHit < 650) return;
+    if (now - attacker.lastHit < 500) return;
 
     attacker.lastHit = now;
     attacker.angle = angle;
@@ -153,7 +169,7 @@ io.on("connection", socket => {
     const fz = -Math.cos(angle);
 
     let target = null;
-    let closest = 2.9;
+    let closest = 3.5;
 
     for (const other of room.players.values()) {
       if (other.id === attacker.id) continue;
@@ -166,7 +182,7 @@ io.on("connection", socket => {
 
       const aimDot = (dx * fx + dz * fz) / distance;
 
-      if (aimDot < 0.68) continue;
+      if (aimDot < 0.48) continue;
 
       const rearX = -Math.sin(other.angle);
       const rearZ = Math.cos(other.angle);
@@ -176,7 +192,7 @@ io.on("connection", socket => {
 
       const rearDot = (fromX * rearX + fromZ * rearZ) / distance;
 
-      if (rearDot < 0.30) continue;
+      if (rearDot < 0.12) continue;
 
       closest = distance;
       target = other;
