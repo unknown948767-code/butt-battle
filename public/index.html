@@ -513,20 +513,20 @@ function addBillboard(){
   pic.position.z=.14;
   b.add(pic);
 
-  b.position.set(0,terrainHeight(0,-245)+12.5,-245);
+  b.position.set(0,terrainHeight(0,-48)+8,-48);
   scene.add(b);
  },undefined,e=>console.warn("圖片載入失敗",e));
 }
 
 function terrainHeight(x,z){
  // 大型連續下坡：從北側高地一路往南側低地延伸。
- const raw=(180-z)*.22;
- return Math.max(0,Math.min(79.2,raw));
+ const raw=(36-z)*.2;
+ return Math.max(0,Math.min(24,raw));
 }
 
 function addArena(){
  // 600 x 600 的大型地形網格，整片地面形成可滑行的大斜坡。
- const size=600,segments=180;
+ const size=120,segments=120;
  const geo=new THREE.PlaneGeometry(size,size,segments,segments);
  const pos=geo.attributes.position;
  for(let i=0;i<pos.count;i++){
@@ -542,9 +542,9 @@ function addArena(){
 
  // 斜坡兩側的淺色邊界線，幫助辨識整個場地範圍。
  const edgeMat=new THREE.LineBasicMaterial({color:0xeaf5d4,transparent:true,opacity:.55});
- for(const x of [-295,295]){
+ for(const x of [-59,59]){
   const pts=[];
-  for(let z=-300;z<=300;z+=10)pts.push(new THREE.Vector3(x,terrainHeight(x,z)+.12,z));
+  for(let z=-60;z<=60;z+=2)pts.push(new THREE.Vector3(x,terrainHeight(x,z)+.12,z));
   scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),edgeMat));
  }
 
@@ -556,8 +556,8 @@ function addArena(){
  }
 
  // 超大斜坡的左右側設置醒目的旗桿，取代樹木與密集障礙。
- for(const x of [-255,255]){
-  for(const z of [-220,-80,80,220]){
+ for(const x of [-52,52]){
+  for(const z of [-42,-14,14,42]){
    const base=terrainHeight(x,z);
    box(x,base+4,z,.45,8,.45,0xd9dce2);
    const flag=new THREE.Mesh(new THREE.PlaneGeometry(3,1.7),new THREE.MeshBasicMaterial({color:z<0?0xffc15e:0x63c9e8,side:THREE.DoubleSide}));
@@ -567,7 +567,7 @@ function addArena(){
  }
 
  // 四角高亮照明，位置依地形高度調整。
- for(const [x,z] of [[-270,-270],[270,-270],[-270,270],[270,270]]){
+ for(const [x,z] of [[-54,-54],[54,-54],[-54,54],[54,54]]){
   const base=terrainHeight(x,z);
   box(x,base+5,z,.3,10,.3,0x555e69);
   const lamp=new THREE.PointLight(0xffe4a6,45,35);
@@ -1008,8 +1008,8 @@ function movePlayer(dt){
   }
  }
 
- const nx=Math.max(-280,Math.min(280,myX+velocityX*dt));
- const nz=Math.max(-280,Math.min(280,myZ+velocityZ*dt));
+ const nx=Math.max(-55,Math.min(55,myX+velocityX*dt));
+ const nz=Math.max(-55,Math.min(55,myZ+velocityZ*dt));
  if(!blocked(nx,myZ))myX=nx;else velocityX=0;
  if(!blocked(myX,nz))myZ=nz;else velocityZ=0;
 
