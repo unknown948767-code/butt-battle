@@ -42,6 +42,13 @@ button:disabled{opacity:.45}
 #mobileStick{display:none;position:absolute;left:22px;bottom:22px;width:132px;height:132px;border:2px solid #fff9;border-radius:50%;background:#182b4777;touch-action:none;z-index:5}
 #stickKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;transform:translate(-50%,-50%);background:#ffe08ddd;border:2px solid white;box-shadow:0 2px 12px #0008;pointer-events:none}
 #mobileTip{display:none;position:absolute;right:12px;bottom:18px;background:#15243dcc;padding:7px 9px;border-radius:8px;font-size:12px;pointer-events:none}
+#loadingOverlay{display:none;position:absolute;inset:0;z-index:30;background:rgba(9,20,35,.82);align-items:center;justify-content:center;flex-direction:column;gap:14px;backdrop-filter:blur(4px)}
+#loadingOverlay.active{display:flex}
+#loadingSpinner{width:54px;height:54px;border:5px solid #ffffff35;border-top-color:#ffd16e;border-right-color:#ffd16e;border-radius:50%;animation:loadingSpin .8s linear infinite}
+#loadingLabel{font-weight:800;color:#fff;font-size:16px;text-shadow:0 2px 8px #000}
+#loadingSub{font-size:12px;color:#d6e4f3}
+@keyframes loadingSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#loadingSpinner{animation-duration:1.8s}}
 canvas{width:100%;height:100%;display:block;touch-action:none}
 #arena{display:none}
 #players{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
@@ -129,6 +136,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 
 <div id="game">
 <canvas id="view"></canvas>
+<div id="loadingOverlay" aria-live="polite"><div id="loadingSpinner"></div><div id="loadingLabel">正在載入遊戲…</div><div id="loadingSub">請稍候，馬上就好</div></div>
 <div id="hint">WASD 移動・右鍵轉向・左鍵拍擊</div>
 <button id="inGamePresidentPreview" style="position:absolute;left:10px;top:52px;z-index:6;padding:8px 11px;background:#ffc15e;color:#19263b">檢視拳套 (Y)</button>
 <div id="crosshair"></div>
@@ -201,6 +209,13 @@ const obstacles=[
 
 function showError(t){$("error").textContent=t}
 
+function showLoading(label="正在載入遊戲…",sub="請稍候，馬上就好"){
+ const overlay=$("loadingOverlay");if(!overlay)return;
+ $("loadingLabel").textContent=label;$("loadingSub").textContent=sub;overlay.classList.add("active");
+}
+function hideLoading(){const overlay=$("loadingOverlay");if(overlay)overlay.classList.remove("active");}
+
+
 document.querySelectorAll(".hand-option").forEach(button=>{
  button.addEventListener("click",()=>{
   selectedHandStyle=button.dataset.hand;
@@ -238,22 +253,24 @@ function enterRoom(r){
  $("roomLabel").textContent=roomCode;
  $("lobby").style.display="none";
  $("arena").style.display="block";
+ showLoading("正在載入遊戲場景…","正在同步房間玩家");
  setup3D();
+ requestAnimationFrame(()=>requestAnimationFrame(hideLoading));
 }
 
 $("create").onclick=()=>{
- showError("");
+ showError("");showLoading("正在建立房間…","正在連線到伺服器");$("create").disabled=true;
  socket.emit("createRoom",{name:$("name").value},r=>{
-  if(r.ok)enterRoom(r);
-  else showError(r.error);
+  $("create").disabled=false;hideLoading();
+  if(r.ok)enterRoom(r);else showError(r.error);
  });
 };
 
 $("join").onclick=()=>{
- showError("");
+ showError("");showLoading("正在加入房間…","正在確認房間代碼");$("join").disabled=true;
  socket.emit("joinRoom",{name:$("name").value,code:$("roomInput").value},r=>{
-  if(r.ok)enterRoom(r);
-  else showError(r.error);
+  $("join").disabled=false;hideLoading();
+  if(r.ok)enterRoom(r);else showError(r.error);
  });
 };
 
@@ -270,6 +287,7 @@ $("copy").onclick=async()=>{
 };
 
 $("training").onclick=()=>{
+ showLoading("正在載入訓練場…","正在準備地圖與訓練機器人");
  trainingMode=true;roomCode=null;players=[];phase="training";trainingHits=0;
  $("lobby").style.display="none";$("arena").style.display="block";
  $("roomLabel").textContent="單人訓練";$("start").style.display="none";$("copy").style.display="none";
@@ -280,6 +298,7 @@ $("training").onclick=()=>{
   if(trainingTitle)trainingTitle.textContent="🎯 訓練成績";
  $("leaderboardRows").innerHTML='<div class="lb-row"><span>命中</span><b id="trainingScore">0</b></div><div class="lb-empty">擊中機器人累積分數</div>';
  setup3D();spawnTrainingBots();
+ requestAnimationFrame(()=>requestAnimationFrame(hideLoading));
 };
 $("leave").onclick=()=>location.reload();
 
