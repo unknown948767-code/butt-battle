@@ -1162,18 +1162,24 @@ function movePlayer(dt){
   const easedRamp=ramp*ramp*(3-2*ramp);
   const groundMax=9.5+4.5*easedRamp;
   if(airborne){
+   // 空中持續施加加速度，不設速度封頂。
    const airAccel=10.5;
    velocityX+=wishX*airAccel*dt;
    velocityZ+=wishZ*airAccel*dt;
-   const airMax=14;
-   const nextSpeed=Math.hypot(velocityX,velocityZ);
-   if(nextSpeed>airMax){velocityX*=airMax/nextSpeed;velocityZ*=airMax/nextSpeed;}
   }else{
-   const targetX=wishX*groundMax,targetZ=wishZ*groundMax;
-   const dx=targetX-velocityX,dz=targetZ-velocityZ;
-   const delta=Math.hypot(dx,dz),step=17*dt;
-   if(delta>step&&delta>0){velocityX+=dx/delta*step;velocityZ+=dz/delta*step;}
-   else{velocityX=targetX;velocityZ=targetZ;}
+   const currentSpeed=Math.hypot(velocityX,velocityZ);
+   if(currentSpeed<groundMax-.04){
+    const targetX=wishX*groundMax,targetZ=wishZ*groundMax;
+    const dx=targetX-velocityX,dz=targetZ-velocityZ;
+    const delta=Math.hypot(dx,dz),step=17*dt;
+    if(delta>step&&delta>0){velocityX+=dx/delta*step;velocityZ+=dz/delta*step;}
+    else{velocityX=targetX;velocityZ=targetZ;}
+   }else{
+    // 達到正常跑速後仍會繼續累積速度，沒有最高速度上限。
+    const continuousAccel=2.2;
+    velocityX+=wishX*continuousAccel*dt;
+    velocityZ+=wishZ*continuousAccel*dt;
+   }
   }
  }else{
   moveRunTime=Math.max(0,moveRunTime-dt*1.8);
