@@ -525,55 +525,27 @@ function terrainHeight(x,z){
 }
 
 function createArenaFloorMaps(){
- const size=1024;
- const canvas=document.createElement("canvas");
+ const size=1024,canvas=document.createElement("canvas");
  canvas.width=canvas.height=size;
  const ctx=canvas.getContext("2d");
- ctx.fillStyle="#aebbc8";ctx.fillRect(0,0,size,size);
- let seed=73129;
+ const g=ctx.createLinearGradient(0,0,size,size);
+ g.addColorStop(0,"#568b3d");g.addColorStop(.5,"#76a94d");g.addColorStop(1,"#477c35");
+ ctx.fillStyle=g;ctx.fillRect(0,0,size,size);
+ let seed=28471;
  const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
- for(let i=0;i<42000;i++){
-  const x=rand()*size,y=rand()*size,r=.35+rand()*1.6,v=105+Math.floor(rand()*85);
-  ctx.fillStyle="rgba("+v+","+Math.min(220,v+18)+","+Math.min(235,v+32)+","+(.08+rand()*.2)+")";
-  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
- }
- for(let i=0;i<24;i++){
-  const p=i*size/24;
-  ctx.strokeStyle=i%3===0?"rgba(226,245,255,.23)":"rgba(43,65,98,.13)";
-  ctx.lineWidth=i%3===0?2:1;
-  ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,size);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(0,p);ctx.lineTo(size,p);ctx.stroke();
+ for(let i=0;i<85000;i++){
+  const x=rand()*size,y=rand()*size;
+  const green=75+Math.floor(rand()*90);
+  ctx.fillStyle="rgba("+Math.floor(green*.72)+","+green+","+Math.floor(green*.48)+","+(.08+rand()*.22)+")";
+  ctx.beginPath();ctx.ellipse(x,y,.5+rand()*2.2,.7+rand()*3,rand()*Math.PI,0,Math.PI*2);ctx.fill();
  }
  const color=new THREE.CanvasTexture(canvas);
- color.wrapS=color.wrapT=THREE.RepeatWrapping;color.repeat.set(12,12);
+ color.wrapS=color.wrapT=THREE.RepeatWrapping;color.repeat.set(9,9);
  color.colorSpace=THREE.SRGBColorSpace;color.anisotropy=8;
- const roughCanvas=document.createElement("canvas");
- roughCanvas.width=roughCanvas.height=size;
- const rc=roughCanvas.getContext("2d");
- rc.fillStyle="#d0d0d0";rc.fillRect(0,0,size,size);
- for(let i=0;i<26000;i++){
-  const v=145+Math.floor(rand()*100);
-  rc.fillStyle="rgb("+v+","+v+","+v+")";
-  rc.fillRect(rand()*size,rand()*size,1+rand()*3,1+rand()*3);
- }
- const roughness=new THREE.CanvasTexture(roughCanvas);
- roughness.wrapS=roughness.wrapT=THREE.RepeatWrapping;roughness.repeat.set(12,12);
- const bumpCanvas=document.createElement("canvas");
- bumpCanvas.width=bumpCanvas.height=size;
- const bc=bumpCanvas.getContext("2d");
- bc.fillStyle="#808080";bc.fillRect(0,0,size,size);
- for(let i=0;i<36000;i++){
-  const v=105+Math.floor(rand()*90);
-  bc.fillStyle="rgb("+v+","+v+","+v+")";
-  bc.fillRect(rand()*size,rand()*size,1+rand()*2,1+rand()*2);
- }
- const bump=new THREE.CanvasTexture(bumpCanvas);
- bump.wrapS=bump.wrapT=THREE.RepeatWrapping;bump.repeat.set(12,12);
- return {color,roughness,bump};
+ return {color};
 }
 
 function addArena(){
- // Anime fantasy arena: layered architecture, engraved floor, luminous lanes and crystal monuments.
  const size=120,segments=180;
  const geo=new THREE.PlaneGeometry(size,size,segments,segments);
  const pos=geo.attributes.position;
@@ -582,252 +554,76 @@ function addArena(){
   pos.setZ(i,terrainHeight(x,z));
  }
  geo.computeVertexNormals();
- const floorMaps=createArenaFloorMaps();
- const groundMat=new THREE.MeshStandardMaterial({
-  color:0xffffff,map:floorMaps.color,roughnessMap:floorMaps.roughness,
-  bumpMap:floorMaps.bump,bumpScale:.055,roughness:.78,metalness:.12
- });
- const ground=new THREE.Mesh(geo,groundMat);
+ const maps=createArenaFloorMaps();
+ const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
+  color:0xffffff,map:maps.color,roughness:.96,metalness:0
+ }));
  ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 
- const emissive=(color,intensity=1)=>new THREE.MeshStandardMaterial({
-  color,emissive:color,emissiveIntensity:intensity,metalness:.48,roughness:.28
- });
- const glowLine=(x,z,w,d,color,y=.09)=>{
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,.035,d),emissive(color,1.8));
-  m.position.set(x,y,z);scene.add(m);return m;
- };
- // Central engraved duel seal: concentric rings, radial marks and a luminous core.
- const ringColors=[0x6ef4ff,0xb6a0ff,0xffd59a];
- [7,12,19,20.2].forEach((r,i)=>{
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(r,i===3?.045:.075,8,160),emissive(ringColors[i],1.65));
-  ring.rotation.x=Math.PI/2;ring.position.y=.12+i*.006;scene.add(ring);
- });
- const seal=new THREE.Mesh(new THREE.CircleGeometry(5.8,96),new THREE.MeshStandardMaterial({
-  color:0x334c75,metalness:.65,roughness:.32,emissive:0x302c75,emissiveIntensity:.45
- }));
- seal.rotation.x=-Math.PI/2;seal.position.y=.045;scene.add(seal);
- const inner=new THREE.Mesh(new THREE.CircleGeometry(2.7,8),emissive(0x806cff,.75));
- inner.rotation.x=-Math.PI/2;inner.position.y=.07;scene.add(inner);
- for(let i=0;i<32;i++){
-  const a=i*Math.PI/16;
-  const r1=13.2,r2=i%4===0?18.1:16.8;
-  const pts=[new THREE.Vector3(Math.cos(a)*r1,.105,Math.sin(a)*r1),new THREE.Vector3(Math.cos(a)*r2,.105,Math.sin(a)*r2)];
-  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:i%4===0?0xffd99c:0x86eaff,transparent:true,opacity:.8})));
- }
- // Inlaid floor panels and paired cyan energy runways.
- for(const x of [-30,-26,-22,22,26,30]){
-  glowLine(x,0,.075,106,0x54eaff,.075);
- }
- for(const z of [-34,-28,28,34]){
-  glowLine(0,z,104,.075,0x8b8cff,.075);
- }
- for(const x of [-43,43]){
-  for(const z of [-18,-9,0,9,18]){
-   const tile=new THREE.Mesh(new THREE.BoxGeometry(3.6,.045,3.6),mat(0x8da4b5,.38));
-   tile.position.set(x,.035,z);scene.add(tile);
-   glowLine(x,z,2.7,.045,0x6cecff,.07);
-  }
+ // 草原上的自然土路：不使用霓虹線條、金屬平台或科技裝置。
+ const pathMat=new THREE.MeshStandardMaterial({color:0x9a8051,roughness:1});
+ const path=new THREE.Mesh(new THREE.PlaneGeometry(7,78),pathMat);
+ path.rotation.x=-Math.PI/2;path.position.set(0,.025,0);scene.add(path);
+
+ // 原本的掩體保留遊戲碰撞位置，改成自然岩石，不再像科技箱。
+ for(const [x,z,w,d] of obstacles){
+  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1,1),
+   new THREE.MeshStandardMaterial({color:0x777b68,roughness:1}));
+  rock.scale.set(w*.62,1.05,d*.62);
+  rock.position.set(x,.62,z);
+  rock.rotation.set(.12,(x+z)*.035,.08);
+  rock.castShadow=true;rock.receiveShadow=true;scene.add(rock);
+  const grassPatch=new THREE.Mesh(new THREE.CircleGeometry(Math.max(w,d)*.72,24),
+   new THREE.MeshStandardMaterial({color:0x638d3e,roughness:1}));
+  grassPatch.rotation.x=-Math.PI/2;grassPatch.position.set(x,.035,z);scene.add(grassPatch);
  }
 
- // Outer walls: beveled-looking layered metal panels with luminous crown rails.
- for(const x of [-59,59]){
-  box(x,2.25,0,1.8,4.5,118,0x253750);
-  box(x,2.25,0,1.86,4.58,118,0x516783);
-  box(x,4.58,0,2,.2,118,0xd4e5e8);
-  box(x,3.38,0,1.92,.1,116,0x4eeaff);
-  for(let z=-52;z<=52;z+=13){
-   box(x+(x<0?.98:-.98),2.35,z,.12,3.55,5.8,0x7894ad);
-   box(x+(x<0?1.06:-1.06),2.5,z,.07,.12,4.8,0x9af7ff);
-  }
+ // 草叢、野花和樹木分布在場地邊緣，中央保留跑動空間。
+ const greenMats=[0x315f2d,0x477b35,0x5d913d].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
+ const trunkMat=new THREE.MeshStandardMaterial({color:0x705035,roughness:1});
+ const flowerMats=[0xffe6a1,0xf5a9b8,0xffffff].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
+ let seed=9137;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<58;i++){
+  const angle=rand()*Math.PI*2,r=39+rand()*17;
+  const x=Math.cos(angle)*r,z=Math.sin(angle)*r;
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.28,2.4,7),trunkMat);
+  trunk.position.set(x,1.2,z);trunk.castShadow=true;scene.add(trunk);
+  const crown=new THREE.Mesh(new THREE.SphereGeometry(1.35,9,7),greenMats[i%3]);
+  crown.scale.set(1.1,1.15,.95);crown.position.set(x,2.8,z);crown.castShadow=true;scene.add(crown);
  }
- for(const z of [-59,59]){
-  const h=terrainHeight(0,z);
-  box(0,h+2.25,z,118,4.5,1.8,0x253750);
-  box(0,h+4.58,z,118,.2,2,0xd4e5e8);
-  box(0,h+3.38,z,116,.1,1.92,0x4eeaff);
-  for(let x=-52;x<=52;x+=13){
-   box(x,h+2.35,z+(z<0?-.98:.98),5.8,3.55,.12,0x7894ad);
-   box(x,h+2.5,z+(z<0?-1.06:1.06),4.8,.12,.07,0x9af7ff);
-  }
- }
- // Raised end platforms, layered edge fascia, stairs and railings.
- for(const z of [-48,48]){
-  const h=terrainHeight(0,z);
-  box(0,h-.08,z,78,.42,17,0x263d60);
-  box(0,h+.17,z,76,.14,16,0x809cb3);
-  box(0,h+.26,z,74,.08,14.8,0x5ceaff);
-  for(const x of [-35,-25,-15,15,25,35]){
-   box(x,h+1.05,z, .28,2.1,1.05,0xa9bdcf);
-   box(x,h+2.15,z,.42,.12,1.25,0x70efff);
-   const lamp=new THREE.PointLight(0x67eaff,2.2,10);
-   lamp.position.set(x,h+2.2,z);scene.add(lamp);
-  }
-  for(const x of [-31,-21,21,31]){
-   box(x,h+.45,z,1.2,.5,13,0x435f82);
-   box(x,h+.72,z,1.24,.07,12.8,0x65dff0);
-  }
- }
-
- // Armor cover modules with contrasting side plates, top armor and illuminated seams.
- const cover=[[-13,0,3,7],[13,0,3,7],[-7,-10,5,2.5],[7,-10,5,2.5],[-7,10,5,2.5],[7,10,5,2.5],[0,-16,7,2],[0,16,7,2]];
- for(let i=0;i<cover.length;i++){
-  const [x,z,w,d]=cover[i],h=terrainHeight(x,z);
-  box(x,h+.78,z,w+.35,1.56,d+.35,0x263e62);
-  box(x,h+.88,z,w,1.48,d,i%2?0x657ba1:0x756b9e);
-  box(x,h+1.65,z,w+.22,.18,d+.22,0xd8e9ef);
-  box(x,h+1.76,z,w*.72,.055,d+.26,0x6beeff);
-  box(x-w*.34,h+.9,z,.09,1.1,d+.12,0xffc98c);
-  box(x+w*.34,h+.9,z,.09,1.1,d+.12,0x9c8bff);
-  for(const side of [-1,1]){
-   const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.22,0),emissive(side<0?0x69efff:0xffc98c,1.4));
-   gem.position.set(x+side*(w*.42),h+1.25,z);scene.add(gem);
-  }
- }
- // Larger mirrored high-ground bunkers.
- for(const z of [-47,47]){
-  const h=terrainHeight(0,z);
-  for(const x of [-20,20]){
-   box(x,h+.72,z,7.8,1.44,3.8,0x273e60);
-   box(x,h+.86,z,7.2,1.34,3.2,0x566f95);
-   box(x,h+1.58,z,7.7,.18,3.7,0xe0edf1);
-   box(x,h+1.7,z,6.8,.06,3.8,0x65efff);
-   box(x,h+1.05,z-1.62,5.2,.12,.09,0xffd49a);
-  }
- }
- // Four monumental crystal pylons with stacked metal collars and floating cores.
- for(const [x,z] of [[-51,-51],[51,-51],[-51,51],[51,51]]){
-  const base=terrainHeight(x,z);
-  box(x,base+2.9,z,2.5,5.8,2.5,0x263b5a);
-  box(x,base+3,z,2.15,5.5,2.15,0x8198b2);
-  for(const y of [base+1,base+4.9]){
-   const collar=new THREE.Mesh(new THREE.TorusGeometry(1.45,.12,10,48),emissive(0x6beeff,1.8));
-   collar.position.set(x,y,z);collar.rotation.x=Math.PI/2;scene.add(collar);
-  }
-  const core=new THREE.Mesh(new THREE.OctahedronGeometry(1.35,1),new THREE.MeshStandardMaterial({
-   color:0xb9fbff,emissive:0x39cdeb,emissiveIntensity:2.2,metalness:.38,roughness:.16
-  }));
-  core.position.set(x,base+7.2,z);core.rotation.y=Math.PI/4;scene.add(core);
-  const halo=new THREE.Mesh(new THREE.TorusGeometry(1.85,.045,8,64),emissive(0xffd6a0,1.6));
-  halo.position.copy(core.position);halo.rotation.x=Math.PI/2.8;scene.add(halo);
-  const light=new THREE.PointLight(0x65eaff,22,32);light.position.copy(core.position);scene.add(light);
- }
- // Golden guide rails on the ramp follow the exact terrain profile.
- const goldLine=new THREE.LineBasicMaterial({color:0xffd99a,transparent:true,opacity:.95});
- for(const x of [-38,-34,34,38]){
-  const pts=[];
-  for(let z=-55;z<=55;z+=1.5)pts.push(new THREE.Vector3(x,terrainHeight(x,z)+.11,z));
-  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),goldLine));
+ for(let i=0;i<190;i++){
+  const x=(rand()-.5)*112,z=(rand()-.5)*112;
+  if(Math.abs(x)<19&&Math.abs(z)<20)continue;
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.018,.025,.32,5),
+   new THREE.MeshStandardMaterial({color:0x3c722e,roughness:1}));
+  stem.position.set(x,terrainHeight(x,z)+.16,z);scene.add(stem);
+  const flower=new THREE.Mesh(new THREE.SphereGeometry(.095,7,6),flowerMats[i%3]);
+  flower.position.set(x,terrainHeight(x,z)+.34,z);scene.add(flower);
  }
  addBillboard();
 }
 
 function createAnimeSky(){
  const canvas=document.createElement("canvas");
- canvas.width=4096;canvas.height=2048;
+ canvas.width=2048;canvas.height=1024;
  const ctx=canvas.getContext("2d");
- const g=ctx.createLinearGradient(0,0,0,2048);
- g.addColorStop(0,"#10183e");g.addColorStop(.22,"#263d78");
- g.addColorStop(.43,"#5969a5");g.addColorStop(.62,"#b27eb0");
- g.addColorStop(.79,"#f0a9ad");g.addColorStop(1,"#ffe0b5");
- ctx.fillStyle=g;ctx.fillRect(0,0,4096,2048);
-
- // Broad, translucent aurora curtains with layered color gradients.
- for(let i=0;i<9;i++){
-  ctx.save();ctx.globalAlpha=.11+(i%3)*.025;
-  const x=i*520-300;
-  const ag=ctx.createLinearGradient(x,0,x+550,1450);
-  ag.addColorStop(0,"rgba(89,245,231,0)");
-  ag.addColorStop(.42,i%2?"rgba(127,151,255,.9)":"rgba(101,244,224,.9)");
-  ag.addColorStop(1,"rgba(232,155,232,0)");
-  ctx.fillStyle=ag;ctx.beginPath();ctx.moveTo(x,0);
-  ctx.bezierCurveTo(x+350,400,x-100,850,x+250,1450);
-  ctx.bezierCurveTo(x+520,1000,x+180,450,x+520,0);ctx.closePath();ctx.fill();ctx.restore();
- }
- // Huge luminous planet and two distinct orbital rings.
- const sx=2790,sy=900;
- const aura=ctx.createRadialGradient(sx,sy,60,sx,sy,930);
- aura.addColorStop(0,"rgba(255,250,235,.95)");aura.addColorStop(.18,"rgba(255,220,218,.64)");
- aura.addColorStop(.5,"rgba(255,169,203,.18)");aura.addColorStop(1,"rgba(255,170,220,0)");
- ctx.fillStyle=aura;ctx.fillRect(sx-950,sy-950,1900,1900);
- ctx.save();ctx.translate(sx,sy);ctx.rotate(-.2);
- ctx.strokeStyle="rgba(255,238,220,.9)";ctx.lineWidth=20;ctx.shadowColor="#ffd8e8";ctx.shadowBlur=55;
- ctx.beginPath();ctx.ellipse(0,0,620,178,0,0,Math.PI*2);ctx.stroke();
- ctx.strokeStyle="rgba(145,224,255,.86)";ctx.lineWidth=8;ctx.shadowBlur=28;
- ctx.beginPath();ctx.ellipse(0,0,735,218,0,0,Math.PI*2);ctx.stroke();
- ctx.strokeStyle="rgba(255,194,210,.65)";ctx.lineWidth=4;
- ctx.beginPath();ctx.ellipse(0,0,555,145,0,0,Math.PI*2);ctx.stroke();ctx.restore();
- const planet=ctx.createRadialGradient(sx-65,sy-85,12,sx,sy,270);
- planet.addColorStop(0,"#fffef0");planet.addColorStop(.55,"#ffe5d8");planet.addColorStop(1,"#f5b6cf");
- ctx.beginPath();ctx.arc(sx,sy,260,0,Math.PI*2);ctx.fillStyle=planet;ctx.shadowColor="#ffe4e5";ctx.shadowBlur=95;ctx.fill();ctx.shadowBlur=0;
-
- // Fine star field and sparkling dust clusters.
- for(let i=0;i<720;i++){
-  const x=(i*7919)%4096,y=(i*3571)%1430,r=.55+(i%6)*.42;
-  ctx.globalAlpha=.22+(i%7)*.095;ctx.fillStyle=i%5===0?"#ffe8c7":"#d9f8ff";
-  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
-  if(i%29===0){ctx.fillRect(x-7,y,14,1);ctx.fillRect(x,y-7,1,14);}
- }
- ctx.globalAlpha=1;
-
- // Multi-depth anime cloud banks, with bright sunlit edges and violet shadow volumes.
- function puffCloud(x,y,s,base,highlight,alpha=1){
-  ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.globalAlpha=alpha;
-  ctx.shadowColor="rgba(40,35,91,.32)";ctx.shadowBlur=42;
-  ctx.fillStyle=base;ctx.beginPath();
-  ctx.moveTo(-390,85);
-  ctx.bezierCurveTo(-470,10,-390,-125,-275,-110);
-  ctx.bezierCurveTo(-240,-280,-65,-285,0,-155);
-  ctx.bezierCurveTo(85,-315,280,-250,285,-115);
-  ctx.bezierCurveTo(430,-170,495,15,350,92);
-  ctx.bezierCurveTo(180,160,-180,155,-390,85);ctx.fill();
-  ctx.shadowBlur=0;
-  const shade=ctx.createLinearGradient(0,-250,0,175);
-  shade.addColorStop(0,highlight);shade.addColorStop(.34,base);shade.addColorStop(1,"#786b9e");
-  ctx.fillStyle=shade;ctx.fill();
-  ctx.globalAlpha*=.78;ctx.fillStyle=highlight;
-  ctx.beginPath();
-  ctx.ellipse(-170,-78,125,36,-.12,0,Math.PI*2);
-  ctx.ellipse(5,-145,145,42,.04,0,Math.PI*2);
-  ctx.ellipse(205,-78,105,29,.1,0,Math.PI*2);ctx.fill();
+ const grad=ctx.createLinearGradient(0,0,0,1024);
+ grad.addColorStop(0,"#55a9e8");grad.addColorStop(.55,"#a8d9ed");grad.addColorStop(1,"#e8edcf");
+ ctx.fillStyle=grad;ctx.fillRect(0,0,2048,1024);
+ // 柔和的白雲層，回到最初明亮自然的草原氣氛。
+ function cloud(x,y,s){
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+  ctx.fillStyle="rgba(255,255,255,.88)";
+  for(const p of [[0,0,90],[75,-25,105],[155,0,85],[-75,5,75],[35,25,120]]){
+   ctx.beginPath();ctx.arc(p[0],p[1],p[2],0,Math.PI*2);ctx.fill();
+  }
   ctx.restore();
  }
- // Distant thin cloud wisps.
- for(let i=0;i<18;i++){
-  const x=(i*263)%4300-100,y=900+(i%5)*76,s=.55+(i%4)*.16;
-  puffCloud(x,y,s,"#b8b2d7","#f4d7e3",.42);
- }
- // Main foreground cloud sea in layered banks.
- const banks=[
-  [-100,1630,1.7,"#c99bc7","#fff0e7",.98],
-  [650,1740,1.55,"#d3a4c8","#fff2e7",.95],
-  [1450,1600,1.8,"#b990c4","#fbe5ec",.97],
-  [2380,1720,1.8,"#d5a0b8","#fff0dc",.98],
-  [3300,1620,1.9,"#c18eb9","#ffe8df",.98],
-  [4050,1760,1.65,"#d3a2bd","#fff0e8",.96],
-  [260,1160,1.05,"#9c9cc7","#e9d9ed",.72],
-  [1180,1250,1.2,"#a5a0cd","#f5dfea",.7],
-  [2160,1130,1.15,"#a99ac7","#f9dce1",.68],
-  [3650,1210,1.25,"#a899c7","#f8dce2",.72]
- ];
- for(const b of banks)puffCloud(...b);
-
- // Low sun rays spreading through the cloud horizon.
- ctx.save();ctx.globalCompositeOperation="screen";
- for(let i=0;i<13;i++){
-  const x=2500+i*75;
-  const ray=ctx.createLinearGradient(x,800,x+(i-6)*150,1900);
-  ray.addColorStop(0,"rgba(255,236,207,.16)");ray.addColorStop(1,"rgba(255,220,220,0)");
-  ctx.fillStyle=ray;ctx.beginPath();ctx.moveTo(x,850);ctx.lineTo(x+35,850);ctx.lineTo(x+(i-6)*150+170,1900);ctx.lineTo(x+(i-6)*150+70,1900);ctx.fill();
- }
- ctx.restore();
-
+ for(let i=0;i<17;i++)cloud((i*257)%2200,180+(i%4)*115,.45+(i%3)*.18);
  const texture=new THREE.CanvasTexture(canvas);
  texture.colorSpace=THREE.SRGBColorSpace;
- texture.mapping=THREE.UVMapping;
- const dome=new THREE.Mesh(new THREE.SphereGeometry(300,96,64),new THREE.MeshBasicMaterial({
-  map:texture,side:THREE.BackSide,depthWrite:false,fog:false
- }));
+ const dome=new THREE.Mesh(new THREE.SphereGeometry(300,64,40),
+  new THREE.MeshBasicMaterial({map:texture,side:THREE.BackSide,depthWrite:false,fog:false}));
  dome.frustumCulled=false;scene.add(dome);return dome;
 }
 
@@ -835,8 +631,8 @@ function setup3D(){
  if(renderer)return;
 
  scene=new THREE.Scene();
- scene.background=new THREE.Color(0x283b78);
- scene.fog=new THREE.Fog(0x7869b4,145,245);
+ scene.background=new THREE.Color(0x9bcfe8);
+ scene.fog=new THREE.Fog(0xc6dfd0,150,270);
 
  camera=new THREE.PerspectiveCamera(75,1,.1,120);
  camera.rotation.order="YXZ";
@@ -855,11 +651,11 @@ function setup3D(){
  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  renderer.outputColorSpace=THREE.SRGBColorSpace;
 
- scene.add(new THREE.HemisphereLight(0xeaf2ff,0x354365,2.15));
- const fill=new THREE.AmbientLight(0x9b9cff,.38);scene.add(fill);
+ scene.add(new THREE.HemisphereLight(0xe9f7ff,0x547343,1.8));
+ const fill=new THREE.AmbientLight(0xffffff,.32);scene.add(fill);
 
- const sun=new THREE.DirectionalLight(0xffd9e8,3.1);
- sun.position.set(-28,42,-18);
+ const sun=new THREE.DirectionalLight(0xfff3d5,2.4);
+ sun.position.set(-28,48,-18);
  sun.castShadow=true;
  sun.shadow.mapSize.set(4096,4096);
  sun.shadow.bias=-0.00012;
