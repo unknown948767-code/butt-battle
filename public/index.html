@@ -668,6 +668,8 @@ function setup3D(){
  camera=new THREE.PerspectiveCamera(75,1,.1,120);
  camera.rotation.order="YXZ";
  camera.position.set(0,3.0,4.4);
+ // 相機加入場景後，掛在相機上的第一人稱手部才能正常顯示。
+ scene.add(camera);
  skyDome=createAnimeSky();
 
  renderer=new THREE.WebGLRenderer({
