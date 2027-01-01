@@ -1160,7 +1160,7 @@ function movePlayer(dt){
   moveRunTime=Math.min(2.4,moveRunTime+dt);
   const ramp=Math.min(1,moveRunTime/2.4);
   const easedRamp=ramp*ramp*(3-2*ramp);
-  const groundMax=7+7*easedRamp;
+  const groundMax=9.5+4.5*easedRamp;
   if(airborne){
    const airAccel=10.5;
    velocityX+=wishX*airAccel*dt;
