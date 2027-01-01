@@ -53,6 +53,17 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 #hit{background:#ff725e;color:white;width:110px;border-radius:50%;height:90px;flex:0 0 110px}
 #hint{position:absolute;left:10px;top:10px;background:#15243dcc;padding:7px 10px;border-radius:8px;font-size:13px;pointer-events:none}
 #credit{position:absolute;right:8px;bottom:7px;background:#15243dcc;padding:5px 8px;border-radius:6px;font-size:10px;pointer-events:none}
+#leaderboard{position:absolute;right:10px;top:48px;width:190px;max-height:48%;overflow:hidden;background:rgba(25,42,31,.82);border:1px solid rgba(255,255,255,.3);border-radius:11px;padding:9px 10px;z-index:4;pointer-events:none;backdrop-filter:blur(5px);box-shadow:0 3px 12px #0004}
+#leaderboard h3{margin:0 0 7px;font-size:14px;color:#ffe6a6;text-align:center}
+#leaderboardRows{display:flex;flex-direction:column;gap:4px}
+.lb-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:5px;align-items:center;font-size:12px;padding:4px 5px;border-radius:6px;background:#ffffff16}
+.lb-row.me{background:#f6d4773d;color:#fff1b8;font-weight:bold}
+.lb-rank{color:#ffe29a;font-weight:bold;text-align:center}
+.lb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-score{font-variant-numeric:tabular-nums;font-weight:bold}
+.lb-empty{text-align:center;font-size:11px;color:#e2eadc;padding:5px 0}
+@media(max-width:650px){#leaderboard{right:7px;top:48px;width:145px;padding:7px 8px}#leaderboard h3{font-size:12px;margin-bottom:5px}.lb-row{font-size:11px;padding:3px 4px;grid-template-columns:18px minmax(0,1fr) auto}}
+
 #crosshair{position:absolute;left:50%;top:50%;width:9px;height:9px;border:2px solid white;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
 #toast{position:absolute;left:50%;top:20%;transform:translateX(-50%);font-size:24px;font-weight:900;color:#ffe17a;text-shadow:0 2px 5px #000;pointer-events:none;opacity:0}
 #stats{display:flex;gap:8px;flex-wrap:wrap}
@@ -101,6 +112,10 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 <canvas id="view"></canvas>
 <div id="hint">電腦：WASD 移動・右鍵拖曳轉向・左鍵拍擊</div>
 <div id="crosshair"></div>
+<div id="leaderboard">
+ <h3>🏆 即時排行榜</h3>
+ <div id="leaderboardRows"><div class="lb-empty">等待玩家加入…</div></div>
+</div>
 <div id="toast"></div>
 <div id="mobileStick"><div id="stickKnob"></div></div>
 <div id="mobileTip">左側輪盤移動並自動轉向・右側滑動轉視角</div>
@@ -316,6 +331,12 @@ function renderPlayers(){
  $("players").innerHTML=sorted.map((p,i)=>
   `<span class="player">${i===0&&p.score>0?"🏆 ":""}${p.id===myId?"⭐ ":""}${escapeText(p.name)}：${p.score||0} 分｜被拍 ${p.hitsTaken||0}</span>`
  ).join("");
+ const rows=$("leaderboardRows");
+ if(rows){
+  rows.innerHTML=sorted.length?sorted.map((p,i)=>
+   `<div class="lb-row ${p.id===myId?"me":""}"><span class="lb-rank">${i+1}</span><span class="lb-name">${p.id===myId?"⭐ ":""}${escapeText(p.name)}</span><span class="lb-score">${p.score||0} 分</span></div>`
+  ).join(""):'<div class="lb-empty">等待玩家加入…</div>';
+ }
 }
 
 function escapeText(v){
