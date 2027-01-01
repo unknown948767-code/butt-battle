@@ -771,8 +771,10 @@ function resize(){
 
 function attack(type="normal"){
  const now=Date.now();
+ const aerial=type==="special"&&jumpY>.65;
+ const attackType=aerial?"aerial":type;
  const special=type==="special";
- const cooldown=special?1800:500;
+ const cooldown=aerial?3200:(special?1800:500);
  if(special){
   if(now-lastSpecialHit<cooldown)return;
   lastSpecialHit=now;
@@ -782,10 +784,16 @@ function attack(type="normal"){
  }
  swingStart=performance.now();
  specialSwing=special;
-
  if(phase==="playing"){
-  socket.emit("hit",{angle:playerFacingYaw,type:special?"special":"normal"});
-  if(special){
+  socket.emit("hit",{angle:playerFacingYaw,type:attackType});
+  if(aerial){
+   $("status").textContent="💥 騰空爆擊！";
+   shakeUntil=performance.now()+240;
+   shakePower=.055;
+   sound(95,.22,"sawtooth");
+   sound(240,.24,"triangle");
+   sound(620,.18,"sine");
+  }else if(special){
    $("status").textContent="⚡ 特殊攻擊！";
    sound(180,.12,"sawtooth");
    sound(420,.16,"triangle");
@@ -793,7 +801,8 @@ function attack(type="normal"){
  }
 }
 
-let rotatingView=false,lastPointerX=0,lastPointerY=0;\nlet lastSpecialHit=0,specialSwing=false;
+let rotatingView=false,lastPointerX=0,lastPointerY=0;
+let lastSpecialHit=0,specialSwing=false;
 
 $("view").addEventListener("mousedown",e=>{
  if(e.button===0){
@@ -1164,15 +1173,17 @@ function animate(){
   hand.position.set(.58+inspectPose[1],-.70+bob+inspectPose[2],-1.20+inspectPose[3]);
   hand.rotation.set(-.18+(moving?Math.sin(walkT)*.045:0)+inspectPose[4],-.12+inspectPose[5],inspectPose[1]*.9);
   if(swingStart){
-   const t=(performance.now()-swingStart)/420;
+   const swingDuration=specialSwing?680:420;
+   const t=(performance.now()-swingStart)/swingDuration;
    if(t<1){
     const windup=Math.sin(Math.min(1,t*2)*Math.PI/2);
     const strike=Math.max(0,Math.sin(Math.max(0,(t-.28)/.72*Math.PI)));
+    const aerialBoost=specialSwing?1.9:1;
     const recoil=t>.72?Math.sin((t-.72)/.28*Math.PI):0;
-    hand.rotation.x=-.18+windup*.42-strike*.95+recoil*.12;
+    hand.rotation.x=-.18+windup*(specialSwing?-.35:.42)-strike*.95*aerialBoost+recoil*.12;
     hand.rotation.y=-.12+inspectPose[5]-strike*.18;
-    hand.position.z=-1.20+inspectPose[3]+windup*.12+strike*.42;
-    hand.position.y=-.70+inspectPose[2]+windup*.04+strike*.10+bob;
+    hand.position.z=-1.20+inspectPose[3]+windup*.12+strike*(specialSwing?.72:.42);
+    hand.position.y=-.70+inspectPose[2]+windup*(specialSwing?.20:.04)+strike*(specialSwing?-.16:.10)+bob;
     hand.position.x=.58+inspectPose[1]-strike*.07;
    }else{
     swingStart=0;
