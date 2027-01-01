@@ -213,7 +213,7 @@ socket.on("state",s=>{
 
  renderPlayers();
 
- $("start").disabled=phase==="playing"||players.length<2;
+ $("start").disabled=["countdown","playing"].includes(phase)||players.length<2;
 
  if(phase==="waiting"){
   $("status").textContent=players.length<2?
@@ -222,7 +222,14 @@ socket.on("state",s=>{
   $("clock").textContent="等待開始";
  }
 
+ if(phase==="countdown"){
+  window.currentCountdownEndsAt=s.endsAt||null;
+  window.currentEndsAt=null;
+  $("status").textContent="準備！比賽即將開始！";
+ }
+
  if(phase==="playing"){
+  window.currentCountdownEndsAt=null;
   $("status").textContent="🔥 比賽進行中！";
   window.currentEndsAt=s.endsAt||null;
  }
@@ -356,7 +363,7 @@ function createCharacter(color){
   new THREE.SphereGeometry(.48,18,14),mat(0xff9fca)
  );
  target.scale.set(1.15,.8,1);
- target.position.set(0,.8,-.45);
+ target.position.set(0,.8,.48);
  g.add(target);
 
  return g;
@@ -607,7 +614,7 @@ function resize(){
 
 function attack(){
  const now=Date.now();
- if(now-lastHit<650)return;
+ if(now-lastHit<500)return;
 
  lastHit=now;
  swingStart=performance.now();
@@ -779,7 +786,19 @@ function animate(){
  renderer.render(scene,camera);
 }
 
+let lastCountdownNumber=null;
 setInterval(()=>{
+ if(phase==="countdown"&&window.currentCountdownEndsAt){
+  const n=Math.max(0,Math.ceil((window.currentCountdownEndsAt-Date.now())/1000));
+  $("clock").textContent=n>0?"準備倒數："+n:"開始！";
+  if(n>0&&n!==lastCountdownNumber){
+   sound(n===1?760:520,.13,"triangle",.055);
+   lastCountdownNumber=n;
+  }
+  return;
+ }
+
+ lastCountdownNumber=null;
  if(phase!=="playing"||!window.currentEndsAt)return;
 
  const s=Math.max(
@@ -787,7 +806,7 @@ setInterval(()=>{
  );
 
  $("clock").textContent="⏱ "+s+" 秒";
-},200);
+},100);
 </script>
 </body>
 </html>
