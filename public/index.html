@@ -575,19 +575,19 @@ function addBillboard(){
   const b=new THREE.Group();
 
   const frame=new THREE.Mesh(
-   new THREE.BoxGeometry(5.5,7.2,.25),
+   new THREE.BoxGeometry(8.25,10.8,.32),
    mat(0xd6b15d)
   );
   b.add(frame);
 
   const pic=new THREE.Mesh(
-   new THREE.PlaneGeometry(5.1,6.8),
+   new THREE.PlaneGeometry(7.65,10.2),
    new THREE.MeshBasicMaterial({map:tex})
   );
-  pic.position.z=.14;
+  pic.position.z=.18;
   b.add(pic);
 
-  b.position.set(0,terrainHeight(0,-48)+8,-48);
+  b.position.set(0,terrainHeight(0,-48)+9,-48);
   scene.add(b);
  },undefined,e=>console.warn("圖片載入失敗",e));
 }
