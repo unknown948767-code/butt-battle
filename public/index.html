@@ -513,98 +513,73 @@ function addBillboard(){
   pic.position.z=.14;
   b.add(pic);
 
-  b.position.set(0,12.5,-28);
+  b.position.set(0,terrainHeight(0,-245)+12.5,-245);
   scene.add(b);
  },undefined,e=>console.warn("圖片載入失敗",e));
 }
 
+function terrainHeight(x,z){
+ // 大型連續下坡：從北側高地一路往南側低地延伸。
+ const raw=(180-z)*.22;
+ return Math.max(0,Math.min(79.2,raw));
+}
+
 function addArena(){
- const grass=new THREE.Mesh(
-  new THREE.PlaneGeometry(60,60),mat(0x5eaa70)
- );
- grass.rotation.x=-Math.PI/2;
- grass.receiveShadow=true;
- scene.add(grass);
+ // 600 x 600 的大型地形網格，整片地面形成可滑行的大斜坡。
+ const size=600,segments=180;
+ const geo=new THREE.PlaneGeometry(size,size,segments,segments);
+ const pos=geo.attributes.position;
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),z=-pos.getY(i);
+  pos.setZ(i,terrainHeight(x,z));
+ }
+ geo.computeVertexNormals();
+ const ground=new THREE.Mesh(geo,mat(0x68b978));
+ ground.rotation.x=-Math.PI/2;
+ ground.receiveShadow=true;
+ ground.castShadow=false;
+ scene.add(ground);
 
- const inner=new THREE.Mesh(
-  new THREE.PlaneGeometry(48,48),mat(0x70bd7c)
- );
- inner.rotation.x=-Math.PI/2;
- inner.position.y=.015;
- scene.add(inner);
+ // 斜坡兩側的淺色邊界線，幫助辨識整個場地範圍。
+ const edgeMat=new THREE.LineBasicMaterial({color:0xeaf5d4,transparent:true,opacity:.55});
+ for(const x of [-295,295]){
+  const pts=[];
+  for(let z=-300;z<=300;z+=10)pts.push(new THREE.Vector3(x,terrainHeight(x,z)+.12,z));
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),edgeMat));
+ }
 
- const lineMat=new THREE.LineBasicMaterial({color:0xeaf5d4});
- const pts=[
-  new THREE.Vector3(-22,.04,-22),
-  new THREE.Vector3(22,.04,-22),
-  new THREE.Vector3(22,.04,22),
-  new THREE.Vector3(-22,.04,22),
-  new THREE.Vector3(-22,.04,-22)
- ];
- scene.add(new THREE.Line(
-  new THREE.BufferGeometry().setFromPoints(pts),lineMat
- ));
+ // 中央保留少量跳台，全部貼合斜坡表面。
+ for(const [x,z,w,d] of obstacles){
+  const h=terrainHeight(x,z);
+  box(x,h+.75,z,w,1.5,d,0xb47b4c);
+  box(x,h+1.55,z,w+.15,.15,d+.15,0xd5a36a);
+ }
 
- for(let side=0;side<4;side++){
-  const horizontal=side<2;
-  const z=side===0?-24:side===1?24:0;
-  const x=side===2?-24:side===3?24:0;
-
-  box(x,1.2,z,horizontal?52:1,2.4,horizontal?1:52,0xe6c58b);
-
-  for(let row=0;row<3;row++){
-   box(x,2.7+row*.75,z,
-    horizontal?52:1,.35,horizontal?1:52,
-    [0x477ca1,0xe5a64d,0xd76b61][row]);
+ // 超大斜坡的左右側設置醒目的旗桿，取代樹木與密集障礙。
+ for(const x of [-255,255]){
+  for(const z of [-220,-80,80,220]){
+   const base=terrainHeight(x,z);
+   box(x,base+4,z,.45,8,.45,0xd9dce2);
+   const flag=new THREE.Mesh(new THREE.PlaneGeometry(3,1.7),new THREE.MeshBasicMaterial({color:z<0?0xffc15e:0x63c9e8,side:THREE.DoubleSide}));
+   flag.position.set(x+(x<0?1.45:-1.45),base+7,z);
+   scene.add(flag);
   }
  }
 
- for(const [x,z,w,d] of obstacles){
-  box(x,.75,z,w,1.5,d,0xb47b4c);
-  box(x,1.55,z,w+.15,.15,d+.15,0xd5a36a);
- }
-
- for(const x of [-18,-9,0,9,18]){
-  box(x,3,-20,.35,6,.35,0xd9dce2);
-  box(x,3,20,.35,6,.35,0xd9dce2);
- }
-
- for(const [x,z] of [
-  [-20,-18],[20,-18],[-20,18],[20,18],[-15,0],[15,0]
- ]){
-  const trunk=new THREE.Mesh(
-   new THREE.CylinderGeometry(.22,.3,2,8),mat(0x765034)
-  );
-  trunk.position.set(x,1,z);
-  scene.add(trunk);
-
-  const crown=new THREE.Mesh(
-   new THREE.ConeGeometry(1.4,3,8),mat(0x28784c)
-  );
-  crown.position.set(x,3,z);
-  scene.add(crown);
- }
-
- for(const [x,z] of [
-  [-18,-18],[18,-18],[-18,18],[18,18]
- ]){
-  box(x,5,z,.22,10,.22,0x555e69);
-
-  const lamp=new THREE.PointLight(0xffe4a6,35,15);
-  lamp.position.set(x,9,z);
+ // 四角高亮照明，位置依地形高度調整。
+ for(const [x,z] of [[-270,-270],[270,-270],[-270,270],[270,270]]){
+  const base=terrainHeight(x,z);
+  box(x,base+5,z,.3,10,.3,0x555e69);
+  const lamp=new THREE.PointLight(0xffe4a6,45,35);
+  lamp.position.set(x,base+10,z);
   scene.add(lamp);
-
-  const bulb=new THREE.Mesh(
-   new THREE.SphereGeometry(.28,10,8),
-   new THREE.MeshBasicMaterial({color:0xfff0b0})
-  );
-  bulb.position.set(x,9,z);
+  const bulb=new THREE.Mesh(new THREE.SphereGeometry(.38,10,8),new THREE.MeshBasicMaterial({color:0xfff0b0}));
+  bulb.position.copy(lamp.position);
   scene.add(bulb);
  }
 
  addBillboard();
 }
-
 
 function createAnimeSky(){
  const canvas=document.createElement("canvas");
@@ -1012,29 +987,29 @@ function movePlayer(dt){
     velocityZ+=wishZ*strafeBoost;
    }
   }else{
-   const groundAccel=42;
-   const targetX=wishX*6,targetZ=wishZ*6;
+   const groundAccel=26;
+   const targetX=wishX*9,targetZ=wishZ*9;
    velocityX+=(targetX-velocityX)*Math.min(1,groundAccel*dt);
    velocityZ+=(targetZ-velocityZ)*Math.min(1,groundAccel*dt);
   }
  }else if(!airborne){
-  const friction=Math.exp(-3.2*dt);
+  const friction=Math.exp(-1.1*dt);
   velocityX*=friction;velocityZ*=friction;
  }else{
   velocityX*=Math.exp(-.08*dt);velocityZ*=Math.exp(-.08*dt);
  }
- // 正常地面速度限制不會削掉跳躍累積後的高速。
+ // 下坡重力持續推進，讓玩家能沿長斜坡加速滑行。\n if(!airborne)velocityZ+=5.2*dt;\n // 正常地面速度限制不會削掉跳躍累積後的高速。
  if(!airborne){
-  const maxGroundSpeed=6;
+  const maxGroundSpeed=24;
   const speedNow=Math.hypot(velocityX,velocityZ);
-  if(speedNow>maxGroundSpeed&&speedNow<7.2){
+  if(speedNow>maxGroundSpeed&&speedNow<26){
    velocityX*=maxGroundSpeed/speedNow;
    velocityZ*=maxGroundSpeed/speedNow;
   }
  }
 
- const nx=Math.max(-22,Math.min(22,myX+velocityX*dt));
- const nz=Math.max(-22,Math.min(22,myZ+velocityZ*dt));
+ const nx=Math.max(-280,Math.min(280,myX+velocityX*dt));
+ const nz=Math.max(-280,Math.min(280,myZ+velocityZ*dt));
  if(!blocked(nx,myZ))myX=nx;else velocityX=0;
  if(!blocked(myX,nz))myZ=nz;else velocityZ=0;
 
@@ -1085,7 +1060,7 @@ function animate(){
  }
 
  // 第一人稱：鏡頭固定在玩家眼睛高度，角色本體不顯示。
- camera.position.set(myX+sx,1.62+jumpY+sy,myZ);
+ camera.position.set(myX+sx,terrainHeight(myX,myZ)+1.62+jumpY+sy,myZ);
  camera.rotation.set(pitch,yaw,0,"YXZ");
  if(skyDome)skyDome.position.copy(camera.position);
  if(localCharacter){
