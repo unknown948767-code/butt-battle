@@ -3,7 +3,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>屁股大作戰 2.0</title>
 <style>
 *{box-sizing:border-box}
@@ -29,6 +29,15 @@ button:disabled{opacity:.45}
 #arena:has(#game.mobile-fullscreen) #mobileHitOverlay{display:block;position:absolute;right:20px;bottom:22px;z-index:10;width:100px;height:82px;border-radius:50%;background:#ff725e;color:white}
 #arena:has(#game.mobile-fullscreen) #controls{position:fixed;right:12px;bottom:12px;z-index:10000;margin:0}
 #arena:has(#game.mobile-fullscreen) #controls #hit{display:none}
+@media (orientation:landscape) and (max-height:600px){
+ #game.mobile-fullscreen{height:100vh;height:100dvh}
+ #game.mobile-fullscreen #mobileStick{left:max(16px,env(safe-area-inset-left));bottom:calc(env(safe-area-inset-bottom) + 82px);width:116px;height:116px}
+ #game.mobile-fullscreen #stickKnob{width:48px;height:48px}
+ #game.mobile-fullscreen #mobileHitOverlay{right:max(18px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 82px);width:88px;height:74px}
+ #game.mobile-fullscreen #mobileExitFullscreen{right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 10px)}
+ #game.mobile-fullscreen #mobileTip{bottom:calc(env(safe-area-inset-bottom) + 18px);font-size:10px}
+ #game.mobile-fullscreen #credit{display:none}
+}
 #mobileStick{display:none;position:absolute;left:22px;bottom:22px;width:132px;height:132px;border:2px solid #fff9;border-radius:50%;background:#182b4777;touch-action:none;z-index:5}
 #stickKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;transform:translate(-50%,-50%);background:#ffe08ddd;border:2px solid white;box-shadow:0 2px 12px #0008;pointer-events:none}
 #mobileTip{display:none;position:absolute;right:12px;bottom:18px;background:#15243dcc;padding:7px 9px;border-radius:8px;font-size:12px;pointer-events:none}
@@ -901,7 +910,7 @@ function movePlayer(dt){
   // 手機輪盤推動時，角色自動朝移動方向轉身；鏡頭仍可獨立滑動。
   if(Math.abs(stickX)>.08||Math.abs(stickY)>.08){
    // 以實際世界座標的移動向量決定角色朝向，不依賴鏡頭角度。
-   playerFacingYaw=Math.atan2(dx,-dz);
+   playerFacingYaw=Math.atan2(-dx,-dz);
   }else{
    playerFacingYaw=yaw;
   }
