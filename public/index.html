@@ -47,6 +47,14 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 #players{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
 .player{background:#354966;padding:8px;border-radius:8px;font-size:13px}
 #status{color:#ffcf70;font-weight:bold}
+.hand-picker{margin:14px 0;padding:12px;background:#172940;border:1px solid #ffffff22;border-radius:12px}
+.hand-picker-title{margin:0 0 9px;font-weight:bold;color:#ffe3a3}
+.hand-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hand-option{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:88px;background:#354966;color:white;border:2px solid transparent;padding:8px 4px}
+.hand-option.selected{border-color:#ffd16e;background:#53627a;box-shadow:0 0 0 2px #ffd16e33}
+.hand-icon{font-size:28px}
+#handChoiceNote{margin:8px 0 0;font-size:12px;color:#d5e3f1}
+@media(max-width:420px){.hand-options{gap:5px}.hand-option{font-size:12px;min-height:78px}.hand-icon{font-size:24px}}
 #controls{display:flex;justify-content:flex-end;margin-top:10px;gap:12px}
 #controls>div{display:none}
 #controls button{min-width:55px;min-height:48px;touch-action:none}
@@ -86,6 +94,15 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 <section class="panel" id="lobby">
 <p>建立房間，或輸入朋友的房間代碼加入！</p>
 <input id="name" maxlength="12" placeholder="輸入暱稱" value="玩家">
+<div class="hand-picker">
+ <p class="hand-picker-title">🥊 選擇你的第一人稱手部造型</p>
+ <div class="hand-options">
+  <button type="button" class="hand-option selected" data-hand="sausage"><span class="hand-icon">🌭</span><span>香腸拳套</span></button>
+  <button type="button" class="hand-option" data-hand="blue"><span class="hand-icon">🥊</span><span>藍色手套</span></button>
+  <button type="button" class="hand-option" data-hand="red"><span class="hand-icon">🧤</span><span>紅色拳套</span></button>
+ </div>
+ <p class="small" id="handChoiceNote">目前選擇：香腸拳套</p>
+</div>
 <div class="row"><button id="create">建立房間</button></div>
 <div class="row">
 <input id="roomInput" maxlength="5" placeholder="房間代碼">
@@ -156,6 +173,7 @@ const socket=io();
 const $=id=>document.getElementById(id);
 
 let roomCode=null,myId=null,players=[],phase="waiting";
+let selectedHandStyle="sausage";
 let myX=0,myZ=0,yaw=0,pitch=0,playerFacingYaw=0;
 let stickX=0,stickY=0,touchLookId=null,lastTouchX=0,lastTouchY=0;
 let scene,camera,renderer,hand,skyDome,localCharacter;
@@ -177,6 +195,15 @@ const obstacles=[
 ];
 
 function showError(t){$("error").textContent=t}
+
+document.querySelectorAll(".hand-option").forEach(button=>{
+ button.addEventListener("click",()=>{
+  selectedHandStyle=button.dataset.hand;
+  document.querySelectorAll(".hand-option").forEach(b=>b.classList.toggle("selected",b===button));
+  const names={sausage:"香腸拳套",blue:"藍色手套",red:"紅色拳套"};
+  $("handChoiceNote").textContent="目前選擇："+names[selectedHandStyle];
+ });
+});
 
 function sound(freq=220,duration=.12,type="sine",vol=.08){
  try{
@@ -360,58 +387,49 @@ function box(x,y,z,sx,sy,sz,color){
 
 function makeHand(){
  const g=new THREE.Group();
- // 搞笑香腸拳套：圓潤粉紅色外型，保留手臂揮擊動畫。
- const pink=new THREE.MeshStandardMaterial({color:0xf28ca5,roughness:.48,metalness:0});
- const lightPink=new THREE.MeshStandardMaterial({color:0xffb5c5,roughness:.5,metalness:0});
- const darkPink=new THREE.MeshStandardMaterial({color:0xc95e7b,roughness:.6,metalness:0});
- const shine=new THREE.MeshBasicMaterial({color:0xffdce4,depthTest:false});
- 
- // 短短的前臂與拳套連接處
- const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.115,.43,6,12),pink);
- arm.rotation.x=-Math.PI/2;
- arm.position.set(0,-.34,.2);
- g.add(arm);
- const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.16,18),darkPink);
- cuff.rotation.x=Math.PI/2;
- cuff.position.set(0,-.12,.015);
- g.add(cuff);
- 
- // 大顆圓潤的香腸拳頭
- const fist=new THREE.Mesh(new THREE.SphereGeometry(1,24,20),pink);
- fist.scale.set(.245,.31,.22);
- fist.position.set(0,.105,-.16);
- g.add(fist);
- 
- // 上方幾個圓弧突起，讓它看起來像卡通拳套而不是普通球體
- for(let i=0;i<4;i++){
-  const x=(i-1.5)*.105;
-  const knuckle=new THREE.Mesh(new THREE.SphereGeometry(.092,16,12),lightPink);
-  knuckle.scale.set(.88,1.12,.82);
-  knuckle.position.set(x,.315,-.17);
-  g.add(knuckle);
+ const styles={
+  sausage:{main:0xf28ca5,light:0xffb5c5,dark:0xc95e7b},
+  blue:{main:0x398bdc,light:0x83c5ff,dark:0x174b91},
+  red:{main:0xe34f50,light:0xff9290,dark:0x922d39}
+ };
+ const s=styles[selectedHandStyle]||styles.sausage;
+ const main=new THREE.MeshStandardMaterial({color:s.main,roughness:.48});
+ const light=new THREE.MeshStandardMaterial({color:s.light,roughness:.5});
+ const dark=new THREE.MeshStandardMaterial({color:s.dark,roughness:.58});
+ const shine=new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false});
+ const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.115,.43,6,12),main);
+ arm.rotation.x=-Math.PI/2;arm.position.set(0,-.34,.2);g.add(arm);
+ const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.16,18),dark);
+ cuff.rotation.x=Math.PI/2;cuff.position.set(0,-.12,.015);g.add(cuff);
+ if(selectedHandStyle==="red"){
+  // 厚實的圓形拳擊手套
+  const glove=new THREE.Mesh(new THREE.SphereGeometry(1,24,20),main);
+  glove.scale.set(.27,.32,.25);glove.position.set(0,.12,-.16);g.add(glove);
+  const thumb=new THREE.Mesh(new THREE.SphereGeometry(.12,16,12),light);
+  thumb.scale.set(1,1.25,1);thumb.position.set(-.23,.02,-.13);g.add(thumb);
+  const band=new THREE.Mesh(new THREE.TorusGeometry(.12,.014,8,24),light);
+  band.position.set(0,-.13,-.16);g.add(band);
+ }else{
+  const fist=new THREE.Mesh(new THREE.SphereGeometry(1,24,20),main);
+  fist.scale.set(.245,.31,.22);fist.position.set(0,.105,-.16);g.add(fist);
+  for(let i=0;i<4;i++){
+   const knuckle=new THREE.Mesh(new THREE.SphereGeometry(.092,16,12),light);
+   knuckle.scale.set(.88,1.12,.82);
+   knuckle.position.set((i-1.5)*.105,.315,-.17);g.add(knuckle);
+  }
+  const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.17,6,12),light);
+  thumb.position.set(-.235,.035,-.12);thumb.rotation.z=-.92;g.add(thumb);
+  if(selectedHandStyle==="sausage"){
+   const glint=new THREE.Mesh(new THREE.SphereGeometry(.055,12,8),shine);
+   glint.scale.set(1.5,.55,.3);glint.position.set(-.09,.22,-.355);g.add(glint);
+   const seam=new THREE.Mesh(new THREE.TorusGeometry(.105,.012,6,20),dark);
+   seam.position.set(0,-.17,-.15);g.add(seam);
+  }
  }
- 
- // 拇指形狀
- const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.17,6,12),lightPink);
- thumb.position.set(-.235,.035,-.12);
- thumb.rotation.z=-.92;
- g.add(thumb);
- 
- // 香腸表面的高光與兩端裝飾線
- const glint=new THREE.Mesh(new THREE.SphereGeometry(.055,12,8),shine);
- glint.scale.set(1.5,.55,.3);
- glint.position.set(-.09,.22,-.355);
- g.add(glint);
- const seam=new THREE.Mesh(new THREE.TorusGeometry(.105,.012,6,20),darkPink);
- seam.position.set(0,-.17,-.15);
- g.add(seam);
- 
  g.position.set(.58,-.70,-1.20);
  g.renderOrder=1000;
  g.traverse(o=>{if(o.isMesh){o.renderOrder=1000;o.frustumCulled=false;}});
- g.rotation.x=-.18;
- g.rotation.y=-.12;
- g.scale.setScalar(1.05);
+ g.rotation.x=-.18;g.rotation.y=-.12;g.scale.setScalar(1.05);
  camera.add(g);
  return g;
 }
