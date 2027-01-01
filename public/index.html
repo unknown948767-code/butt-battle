@@ -324,8 +324,8 @@ function escapeText(v){
  }[c]));
 }
 
-function mat(color,rough=.8){
- return new THREE.MeshStandardMaterial({color,roughness:rough});
+function mat(color,rough=.48){
+ return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:.16});
 }
 
 function box(x,y,z,sx,sy,sz,color){
@@ -525,8 +525,8 @@ function terrainHeight(x,z){
 }
 
 function addArena(){
- // 120 x 120 方形競技場：中央開闊、兩端高台、寬斜坡與對稱掩體。
- const size=120,segments=160;
+ // 精品動漫競技場：中央決鬥場、雙側高台、發光跑道與精緻裝飾。
+ const size=120,segments=180;
  const geo=new THREE.PlaneGeometry(size,size,segments,segments);
  const pos=geo.attributes.position;
  for(let i=0;i<pos.count;i++){
@@ -534,157 +534,238 @@ function addArena(){
   pos.setZ(i,terrainHeight(x,z));
  }
  geo.computeVertexNormals();
- const ground=new THREE.Mesh(geo,mat(0x68b978));
+ const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
+  color:0x568f83,roughness:.82,metalness:.04
+ }));
  ground.rotation.x=-Math.PI/2;
  ground.receiveShadow=true;
  scene.add(ground);
 
- // 競技場四周的低矮邊界牆，避免玩家直接走出場地。
+ // 中央競技場地面圖騰與發光圓環。
+ const ringMat=new THREE.MeshBasicMaterial({color:0x76f5ff,transparent:true,opacity:.82});
+ for(const radius of [7,12,19]){
+  const ring=new THREE.Mesh(new THREE.RingGeometry(radius-.055,radius+.055,128),ringMat);
+  ring.rotation.x=-Math.PI/2;
+  ring.position.set(0,.035,0);
+  scene.add(ring);
+ }
+ const centerMark=new THREE.Mesh(new THREE.CircleGeometry(2.2,64),new THREE.MeshBasicMaterial({color:0x9b7bff,transparent:true,opacity:.2}));
+ centerMark.rotation.x=-Math.PI/2;
+ centerMark.position.y=.025;
+ scene.add(centerMark);
+
+ // 競技場邊界：深色金屬牆、金色頂飾與青色發光導線。
  for(const x of [-59,59]){
-  box(x,2.2,0,1.4,4.4,118,0x64758a);
-  box(x,4.45,0,1.7,.22,118,0xd9e2eb);
+  box(x,2.2,0,1.5,4.4,118,0x263b5b);
+  box(x,4.48,0,1.8,.18,118,0x9ed9ec);
+  box(x,3.2,0,1.58,.09,116,0x53e8f3);
  }
  for(const z of [-59,59]){
   const h=terrainHeight(0,z);
-  box(0,h+2.2,z,118,4.4,1.4,0x64758a);
-  box(0,h+4.45,z,118,.22,1.7,0xd9e2eb);
+  box(0,h+2.2,z,118,4.4,1.5,0x263b5b);
+  box(0,h+4.48,z,118,.18,1.8,0x9ed9ec);
+  box(0,h+3.2,z,116,.09,1.58,0x53e8f3);
  }
 
- // 南北高台的護欄，斜坡入口保持寬敞。
+ // 斜坡高台的層次平台與護欄。
  for(const z of [-48,48]){
   const h=terrainHeight(0,z);
-  for(const x of [-48,-32,32,48]){
-   box(x,h+1.0,z,1,2,1,0x64758a);
+  box(0,h+.12,z,74,.24,13,0x496a85);
+  box(0,h+.27,z,74,.08,13.2,0x7eeeff);
+  for(const x of [-34,-22,22,34]){
+   box(x,h+1.05,z, .32,2.1,1.1,0x8ca9c8);
+   const glow=new THREE.PointLight(0x58eaff,2.5,9);
+   glow.position.set(x,h+2,z);
+   scene.add(glow);
   }
-  box(0,h+.18,z,60,.36,2,0x8b9bad);
  }
 
- // 中央對稱掩體：保留多條可穿越路線與跳躍空間。
+ // 掩體以雙色裝甲、金屬頂板和發光邊線呈現。
  const cover=[
   [-13,0,3,7],[13,0,3,7],
   [-7,-10,5,2.5],[7,-10,5,2.5],
   [-7,10,5,2.5],[7,10,5,2.5],
   [0,-16,7,2],[0,16,7,2]
  ];
- for(const [x,z,w,d] of cover){
-  const h=terrainHeight(x,z);
-  box(x,h+.9,z,w,1.8,d,0xb47b4c);
-  box(x,h+1.85,z,w+.15,.12,d+.15,0xd5a36a);
+ for(let i=0;i<cover.length;i++){
+  const [x,z,w,d]=cover[i],h=terrainHeight(x,z);
+  const main=box(x,h+.88,z,w,1.76,d,i%2?0x526d91:0x695d91);
+  box(x,h+1.79,z,w+.18,.14,d+.18,0xc6e8ef);
+  box(x,h+.42,z,w+.04,.09,d+.04,0x48dce8);
+  const stripe=box(x,h+1.2,z,w*.72,.045,d+.025,0x9d8bff);
  }
 
- // 高台上的成對掩體，形成遠距交戰位置。
+ // 高台的對稱裝甲掩體。
  for(const z of [-47,47]){
   const h=terrainHeight(0,z);
   for(const x of [-20,20]){
-   box(x,h+.85,z,7,1.7,3,0x9b795d);
-   box(x,h+1.75,z,7.2,.12,3.2,0xd5a36a);
+   box(x,h+.82,z,7,1.64,3,0x465e82);
+   box(x,h+1.68,z,7.25,.14,3.25,0xd5e8f3);
+   box(x,h+.4,z,7.08,.08,3.08,0x55e7f0);
   }
  }
 
- // 場地四角照明與簡潔旗幟，不放置樹木。
- for(const [x,z] of [[-53,-53],[53,-53],[-53,53],[53,53]]){
+ // 四座能量塔：水晶核心、環形光帶與頂端燈光。
+ for(const [x,z] of [[-51,-51],[51,-51],[-51,51],[51,51]]){
   const base=terrainHeight(x,z);
-  box(x,base+4,z,.35,8,.35,0x555e69);
-  const lamp=new THREE.PointLight(0xffe4a6,28,30);
-  lamp.position.set(x,base+8,z);
-  scene.add(lamp);
-  const bulb=new THREE.Mesh(new THREE.SphereGeometry(.32,10,8),new THREE.MeshBasicMaterial({color:0xfff0b0}));
-  bulb.position.copy(lamp.position);
-  scene.add(bulb);
+  box(x,base+3.5,z,1.15,7,1.15,0x344b70);
+  box(x,base+3.55,z,1.28,6.7,1.28,0x8e9fbc);
+  const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(1.05,1),new THREE.MeshStandardMaterial({
+   color:0x8df8ff,emissive:0x32cde8,emissiveIntensity:1.5,metalness:.25,roughness:.2
+  }));
+  crystal.position.set(x,base+8,z);
+  scene.add(crystal);
+  const glow=new THREE.PointLight(0x65eaff,18,28);
+  glow.position.copy(crystal.position);
+  scene.add(glow);
  }
+
+ // 地面跑道線沿中央平台向兩端延伸。
+ const lineMat=new THREE.LineBasicMaterial({color:0xffd78a,transparent:true,opacity:.82});
+ for(const x of [-26,-22,22,26]){
+  const pts=[];
+  for(let z=-55;z<=55;z+=2)pts.push(new THREE.Vector3(x,terrainHeight(x,z)+.07,z));
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),lineMat));
+ }
+
  addBillboard();
 }
 function createAnimeSky(){
  const canvas=document.createElement("canvas");
- canvas.width=2048;
- canvas.height=1024;
+ canvas.width=4096;
+ canvas.height=2048;
  const ctx=canvas.getContext("2d");
 
- // 藍紫色高空到粉橘色夕陽的漸層
- const grad=ctx.createLinearGradient(0,0,0,1024);
- grad.addColorStop(0,"#283b78");
- grad.addColorStop(.34,"#6578b7");
- grad.addColorStop(.62,"#d69ac0");
- grad.addColorStop(.82,"#ffbdad");
- grad.addColorStop(1,"#ffe0b5");
+ // 夢幻星海：深藍紫夜空漸層，遠方帶有粉金色的天光。
+ const grad=ctx.createLinearGradient(0,0,0,2048);
+ grad.addColorStop(0,"#101b4c");
+ grad.addColorStop(.28,"#344c91");
+ grad.addColorStop(.52,"#7869b4");
+ grad.addColorStop(.72,"#e29bbd");
+ grad.addColorStop(1,"#ffd5ad");
  ctx.fillStyle=grad;
- ctx.fillRect(0,0,2048,1024);
+ ctx.fillRect(0,0,4096,2048);
 
- // 夕陽與柔和光暈
- const glow=ctx.createRadialGradient(1450,650,12,1450,650,440);
- glow.addColorStop(0,"rgba(255,244,204,.95)");
- glow.addColorStop(.22,"rgba(255,208,174,.55)");
- glow.addColorStop(1,"rgba(255,190,180,0)");
- ctx.fillStyle=glow;
- ctx.fillRect(950,200,1000,850);
- ctx.beginPath();
- ctx.arc(1450,650,86,0,Math.PI*2);
- ctx.fillStyle="#fff0cf";
- ctx.fill();
-
- // 畫出帶有柔和明暗層次的動漫雲朵
- function cloud(x,y,s,alpha=1){
+ // 柔和極光光幕。
+ for(let i=0;i<5;i++){
   ctx.save();
-  ctx.translate(x,y);
-  ctx.scale(s,s);
-  ctx.globalAlpha=alpha;
-  ctx.shadowColor="rgba(91,79,137,.28)";
-  ctx.shadowBlur=22;
-  ctx.fillStyle="#f7d8e2";
+  ctx.globalAlpha=.12;
+  ctx.strokeStyle=["#65f4e8","#8c9bff","#f5a9dc"][i%3];
+  ctx.lineWidth=90+i*24;
+  ctx.shadowColor=ctx.strokeStyle;
+  ctx.shadowBlur=70;
   ctx.beginPath();
-  ctx.moveTo(-210,35);
-  ctx.bezierCurveTo(-250,-8,-210,-62,-158,-48);
-  ctx.bezierCurveTo(-143,-128,-42,-143,-4,-75);
-  ctx.bezierCurveTo(40,-150,143,-116,145,-49);
-  ctx.bezierCurveTo(225,-65,260,12,202,42);
-  ctx.quadraticCurveTo(120,75,30,57);
-  ctx.quadraticCurveTo(-100,83,-210,35);
-  ctx.fill();
-
-  ctx.shadowBlur=0;
-  const shade=ctx.createLinearGradient(0,-75,0,85);
-  shade.addColorStop(0,"rgba(255,255,255,.94)");
-  shade.addColorStop(.48,"rgba(255,229,235,.7)");
-  shade.addColorStop(1,"rgba(230,164,194,.78)");
-  ctx.fillStyle=shade;
-  ctx.fill();
-
-  ctx.globalAlpha*=.8;
-  ctx.fillStyle="#fff0e8";
-  ctx.beginPath();
-  ctx.ellipse(-85,-35,65,22,-.15,0,Math.PI*2);
-  ctx.ellipse(35,-62,75,24,.08,0,Math.PI*2);
-  ctx.fill();
+  ctx.moveTo(-200,500+i*110);
+  ctx.bezierCurveTo(900,100+i*130,1800,1050-i*90,2600,430+i*120);
+  ctx.bezierCurveTo(3300,100+i*90,3700,650+i*80,4300,300+i*100);
+  ctx.stroke();
   ctx.restore();
  }
 
- cloud(220,250,1.35,.86);
- cloud(700,390,1.05,.72);
- cloud(1120,300,.8,.62);
- cloud(1710,300,1.3,.9);
- cloud(350,690,1.7,.95);
- cloud(1030,790,1.35,.9);
- cloud(1750,760,1.8,.94);
- cloud(2040,520,1.1,.8);
+ // 遠方巨大的雙層光環天體，帶出奇幻動漫世界感。
+ const sunX=2860,sunY=1040;
+ const halo=ctx.createRadialGradient(sunX,sunY,30,sunX,sunY,780);
+ halo.addColorStop(0,"rgba(255,249,224,.98)");
+ halo.addColorStop(.12,"rgba(255,224,203,.72)");
+ halo.addColorStop(.38,"rgba(255,169,210,.25)");
+ halo.addColorStop(1,"rgba(255,170,220,0)");
+ ctx.fillStyle=halo;
+ ctx.fillRect(sunX-800,sunY-800,1600,1600);
+ ctx.save();
+ ctx.translate(sunX,sunY);
+ ctx.rotate(-.18);
+ ctx.strokeStyle="rgba(255,239,220,.82)";
+ ctx.lineWidth=18;
+ ctx.shadowColor="#ffd8ed";
+ ctx.shadowBlur=45;
+ ctx.beginPath();
+ ctx.ellipse(0,0,520,155,0,0,Math.PI*2);
+ ctx.stroke();
+ ctx.strokeStyle="rgba(169,231,255,.72)";
+ ctx.lineWidth=7;
+ ctx.beginPath();
+ ctx.ellipse(0,0,620,190,0,0,Math.PI*2);
+ ctx.stroke();
+ ctx.restore();
+ ctx.beginPath();
+ ctx.arc(sunX,sunY,230,0,Math.PI*2);
+ ctx.fillStyle="#fff0dc";
+ ctx.shadowColor="#ffe3df";
+ ctx.shadowBlur=80;
+ ctx.fill();
+ ctx.shadowBlur=0;
+
+ // 星塵與遠方星群。
+ for(let i=0;i<260;i++){
+  const x=(i*7919)%4096,y=(i*3571)%1450;
+  const r=.8+(i%5)*.55;
+  ctx.globalAlpha=.28+(i%7)*.09;
+  ctx.fillStyle=i%4===0?"#ffe8c8":"#d9f5ff";
+  ctx.beginPath();
+  ctx.arc(x,y,r,0,Math.PI*2);
+  ctx.fill();
+ }
+ ctx.globalAlpha=1;
+
+ // 多層次蓬鬆雲海：底部暖色、上緣帶有夢幻冷光。
+ function cloud(x,y,s,a=1){
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(s,s);
+  ctx.globalAlpha=a;
+  ctx.shadowColor="rgba(51,48,111,.32)";
+  ctx.shadowBlur=35;
+  ctx.fillStyle="#f6dce9";
+  ctx.beginPath();
+  ctx.moveTo(-300,60);
+  ctx.bezierCurveTo(-360,-10,-285,-120,-190,-95);
+  ctx.bezierCurveTo(-165,-230,-15,-245,35,-135);
+  ctx.bezierCurveTo(100,-260,255,-205,255,-95);
+  ctx.bezierCurveTo(365,-120,405,10,300,75);
+  ctx.quadraticCurveTo(130,130,0,100);
+  ctx.quadraticCurveTo(-180,135,-300,60);
+  ctx.fill();
+  ctx.shadowBlur=0;
+  const shade=ctx.createLinearGradient(0,-170,0,140);
+  shade.addColorStop(0,"#ffffff");
+  shade.addColorStop(.38,"#f9e8f0");
+  shade.addColorStop(1,"#c99bc9");
+  ctx.fillStyle=shade;
+  ctx.fill();
+  ctx.globalAlpha*=.65;
+  ctx.fillStyle="#fff7ed";
+  ctx.beginPath();
+  ctx.ellipse(-120,-65,95,28,-.1,0,Math.PI*2);
+  ctx.ellipse(65,-120,110,32,.08,0,Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+ }
+ cloud(280,550,1.35,.78);
+ cloud(1050,770,1.1,.72);
+ cloud(1900,520,1.4,.72);
+ cloud(3300,610,1.45,.82);
+ cloud(400,1550,1.65,.96);
+ cloud(1500,1600,1.45,.9);
+ cloud(2750,1580,1.8,.94);
+ cloud(3850,1450,1.55,.9);
 
  const texture=new THREE.CanvasTexture(canvas);
  texture.colorSpace=THREE.SRGBColorSpace;
  texture.mapping=THREE.UVMapping;
  const dome=new THREE.Mesh(
-  new THREE.SphereGeometry(95,48,32),
+  new THREE.SphereGeometry(300,64,48),
   new THREE.MeshBasicMaterial({map:texture,side:THREE.BackSide,depthWrite:false})
  );
  dome.frustumCulled=false;
  scene.add(dome);
  return dome;
 }
-
 function setup3D(){
  if(renderer)return;
 
  scene=new THREE.Scene();
- scene.background=new THREE.Color(0x83cce8);
- scene.fog=new THREE.Fog(0x83cce8,38,85);
+ scene.background=new THREE.Color(0x283b78);
+ scene.fog=new THREE.Fog(0x7869b4,95,175);
 
  camera=new THREE.PerspectiveCamera(75,1,.1,120);
  camera.rotation.order="YXZ";
@@ -698,15 +779,19 @@ function setup3D(){
  });
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
  renderer.shadowMap.enabled=true;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;
+ renderer.toneMappingExposure=1.18;
  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  renderer.outputColorSpace=THREE.SRGBColorSpace;
 
- scene.add(new THREE.HemisphereLight(0xffffff,0x557755,2.1));
+ scene.add(new THREE.HemisphereLight(0xdde8ff,0x43527a,2.0));
+ const fill=new THREE.AmbientLight(0x9b9cff,.55);scene.add(fill);
 
- const sun=new THREE.DirectionalLight(0xfff1d4,2.4);
- sun.position.set(-12,24,10);
+ const sun=new THREE.DirectionalLight(0xffd9e8,3.1);
+ sun.position.set(-28,42,-18);
  sun.castShadow=true;
- sun.shadow.mapSize.set(1024,1024);
+ sun.shadow.mapSize.set(2048,2048);
+ sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;
  scene.add(sun);
 
  addArena();
