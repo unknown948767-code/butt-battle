@@ -806,7 +806,7 @@ function createAnimeSky(){
  const texture=new THREE.CanvasTexture(canvas);
  texture.colorSpace=THREE.SRGBColorSpace;
  texture.anisotropy=8;
- const dome=new THREE.Mesh(new THREE.SphereGeometry(300,96,64),
+ const dome=new THREE.Mesh(new THREE.SphereGeometry(110,96,64),
   new THREE.MeshBasicMaterial({map:texture,side:THREE.BackSide,depthWrite:false,fog:false}));
  dome.frustumCulled=false;scene.add(dome);return dome;
 }
