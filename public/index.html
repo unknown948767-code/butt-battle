@@ -725,24 +725,88 @@ function addArena(){
 
 function createAnimeSky(){
  const canvas=document.createElement("canvas");
- canvas.width=2048;canvas.height=1024;
+ canvas.width=3072;canvas.height=1536;
  const ctx=canvas.getContext("2d");
- const grad=ctx.createLinearGradient(0,0,0,1024);
- grad.addColorStop(0,"#55a9e8");grad.addColorStop(.55,"#a8d9ed");grad.addColorStop(1,"#e8edcf");
- ctx.fillStyle=grad;ctx.fillRect(0,0,2048,1024);
- // 柔和的白雲層，回到最初明亮自然的草原氣氛。
- function cloud(x,y,s){
-  ctx.save();ctx.translate(x,y);ctx.scale(s,s);
-  ctx.fillStyle="rgba(255,255,255,.88)";
-  for(const p of [[0,0,90],[75,-25,105],[155,0,85],[-75,5,75],[35,25,120]]){
-   ctx.beginPath();ctx.arc(p[0],p[1],p[2],0,Math.PI*2);ctx.fill();
-  }
+ // 高解析度天空漸層：深藍天頂、明亮天際與柔和暖色地平線。
+ const grad=ctx.createLinearGradient(0,0,0,1536);
+ grad.addColorStop(0,"#1764b5");
+ grad.addColorStop(.27,"#258bdc");
+ grad.addColorStop(.58,"#65c5f2");
+ grad.addColorStop(.82,"#b9e8fa");
+ grad.addColorStop(1,"#f4e9d2");
+ ctx.fillStyle=grad;ctx.fillRect(0,0,3072,1536);
+
+ // 太陽光暈與柔和的體積光，不使用低解析度貼圖。
+ const sun=ctx.createRadialGradient(2130,390,8,2130,390,620);
+ sun.addColorStop(0,"rgba(255,255,235,.98)");
+ sun.addColorStop(.07,"rgba(255,250,218,.78)");
+ sun.addColorStop(.23,"rgba(255,244,210,.28)");
+ sun.addColorStop(1,"rgba(255,255,255,0)");
+ ctx.fillStyle=sun;ctx.fillRect(1450,-250,1360,1280);
+ ctx.save();ctx.globalAlpha=.22;ctx.strokeStyle="#fff8dc";ctx.lineWidth=7;
+ for(let a=-1.2;a<1.25;a+=.19){
+  ctx.beginPath();ctx.moveTo(2130,390);ctx.lineTo(2130+Math.cos(a)*1500,390+Math.sin(a)*1200);ctx.stroke();
+ }
+ ctx.restore();
+
+ // 雲朵以多層柔和漸層和曲線繪製，避免圓形積木雲的廉價感。
+ function cloud(x,y,scale,opacity=1){
+  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.globalAlpha=opacity;
+  const shadow=ctx.createLinearGradient(0,-100,0,155);
+  shadow.addColorStop(0,"rgba(255,255,255,.98)");
+  shadow.addColorStop(.42,"rgba(246,252,255,.96)");
+  shadow.addColorStop(.78,"rgba(202,226,244,.92)");
+  shadow.addColorStop(1,"rgba(143,190,224,.55)");
+  ctx.fillStyle=shadow;
+  ctx.shadowColor="rgba(255,255,255,.55)";ctx.shadowBlur=32;
+  ctx.beginPath();
+  ctx.moveTo(-360,85);
+  ctx.bezierCurveTo(-430,35,-385,-55,-300,-48);
+  ctx.bezierCurveTo(-300,-160,-150,-205,-75,-120);
+  ctx.bezierCurveTo(-15,-255,175,-235,205,-105);
+  ctx.bezierCurveTo(330,-125,390,-30,340,45);
+  ctx.bezierCurveTo(425,85,370,155,270,150);
+  ctx.lineTo(-280,150);ctx.bezierCurveTo(-380,150,-430,120,-360,85);
+  ctx.closePath();ctx.fill();
+  ctx.shadowBlur=0;
+  // 雲頂受光亮部。
+  const highlight=ctx.createLinearGradient(0,-190,0,65);
+  highlight.addColorStop(0,"rgba(255,255,255,.95)");
+  highlight.addColorStop(1,"rgba(255,255,255,0)");
+  ctx.fillStyle=highlight;
+  ctx.beginPath();ctx.ellipse(-35,-85,260,115,0,Math.PI,Math.PI*2);ctx.fill();
+  // 雲底淡藍陰影增加立體層次。
+  ctx.fillStyle="rgba(104,161,205,.13)";
+  ctx.beginPath();ctx.ellipse(10,118,315,48,0,0,Math.PI*2);ctx.fill();
   ctx.restore();
  }
- for(let i=0;i<17;i++)cloud((i*257)%2200,180+(i%4)*115,.45+(i%3)*.18);
+ // 遠方薄雲帶。
+ for(let i=0;i<34;i++){
+  const x=(i*419+90)%3400-160,y=660+(i%5)*75;
+  cloud(x,y,.42+(i%4)*.11,.34);
+ }
+ // 中景大型積雲，左右分布，中央留出開闊視野。
+ const clouds=[
+  [-180,760,1.35,.96],[260,900,1.05,.88],[720,700,.9,.84],
+  [1120,840,1.2,.92],[1570,680,.82,.86],[1950,900,1.25,.94],
+  [2460,740,1.18,.9],[2910,890,1.35,.96],[3260,680,.9,.82],
+  [80,1120,1.1,.78],[880,1110,.85,.7],[2240,1120,1.05,.78],[3030,1110,1.1,.76]
+ ];
+ for(const c of clouds)cloud(c[0],c[1],c[2],c[3]);
+ // 高空細長卷雲，讓天空更有深度與流動感。
+ ctx.save();ctx.lineCap="round";
+ for(let i=0;i<26;i++){
+  const x=(i*173)%3300-100,y=170+(i%7)*58;
+  ctx.strokeStyle="rgba(255,255,255,"+(.10+(i%4)*.035)+")";
+  ctx.lineWidth=5+(i%3)*3;ctx.beginPath();ctx.moveTo(x,y);
+  ctx.bezierCurveTo(x+170,y-45,x+310,y+38,x+520,y-8);ctx.stroke();
+ }
+ ctx.restore();
+
  const texture=new THREE.CanvasTexture(canvas);
  texture.colorSpace=THREE.SRGBColorSpace;
- const dome=new THREE.Mesh(new THREE.SphereGeometry(300,64,40),
+ texture.anisotropy=8;
+ const dome=new THREE.Mesh(new THREE.SphereGeometry(300,96,64),
   new THREE.MeshBasicMaterial({map:texture,side:THREE.BackSide,depthWrite:false,fog:false}));
  dome.frustumCulled=false;scene.add(dome);return dome;
 }
